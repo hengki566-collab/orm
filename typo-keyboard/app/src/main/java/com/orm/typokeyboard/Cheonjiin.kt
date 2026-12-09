@@ -7,7 +7,7 @@ package com.orm.typokeyboard
  * 화면에 보일 글자를 만든다. 그래서 받침 이동(각+ㅣ → 가기), 자음 순환(ㄱ→ㅋ→ㄲ)으로
  * 받침이 불가능해지는 경우(갑→갚→가ㅃ) 등을 모두 같은 규칙으로 처리할 수 있다.
  */
-class CheonjiinComposer {
+class CheonjiinComposer : HangulInput {
 
     private sealed class Tok {
         data class C(val key: Int, var idx: Int) : Tok()
@@ -17,9 +17,9 @@ class CheonjiinComposer {
     private val toks = mutableListOf<Tok>()
     private var canCycle = false
 
-    fun isEmpty() = toks.isEmpty()
+    override fun isEmpty() = toks.isEmpty()
 
-    fun clear() {
+    override fun clear() {
         toks.clear()
         canCycle = false
     }
@@ -47,7 +47,7 @@ class CheonjiinComposer {
      * 삼성 천지인처럼 자음 직후 스페이스를 누르면 띄어쓰기 대신 분리만 한다.
      * 분리했으면 true.
      */
-    fun separate(): Boolean {
+    override fun separate(): Boolean {
         if (canCycle) {
             canCycle = false
             return true
@@ -55,14 +55,14 @@ class CheonjiinComposer {
         return false
     }
 
-    fun backspace(): Boolean {
+    override fun backspace(): Boolean {
         if (toks.isEmpty()) return false
         toks.removeAt(toks.size - 1)
         canCycle = false
         return true
     }
 
-    fun text(): String = render()
+    override fun text(): String = render()
 
     private fun render(): String {
         val out = StringBuilder()

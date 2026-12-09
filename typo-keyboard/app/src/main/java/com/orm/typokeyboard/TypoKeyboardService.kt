@@ -59,7 +59,11 @@ class TypoKeyboardService : InputMethodService() {
     private lateinit var settings: Settings
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private val composer = CheonjiinComposer()
+    private val cheonjiin = CheonjiinComposer()
+    private val dubeol = DubeolComposer()
+    /** 설정에서 고른 한글 자판 (키보드가 뜰 때마다 다시 읽는다) */
+    private var qwertyKo = false
+    private val composer: HangulInput get() = if (qwertyKo) dubeol else cheonjiin
 
     private var mode = Mode.KO
     private var textMode = Mode.KO
@@ -291,12 +295,31 @@ class TypoKeyboardService : InputMethodService() {
     private fun numKey() = KeyDef("123", 0.5f, fn = true, textSize = 14f) { toNumbers() }
 
     private fun koreanRows() {
+        if (qwertyKo) return dubeolRows()
         fun v(c: Char) = KeyDef(c.toString(), textSize = 24f) { onVowel(c) }
         fun c(i: Int) = KeyDef(CheonjiinComposer.KEY_LABELS[i], textSize = 21f) { onConsonant(i) }
         row(v(CheonjiinComposer.I), v(CheonjiinComposer.DOT), v(CheonjiinComposer.EU), backspaceKey())
         row(c(0), c(1), c(2), spaceKey())
         row(c(3), c(4), c(5), KeyDef(".,?!", fn = true, textSize = 17f) { onPunct() })
         row(symKey(), c(6), langKey().copy(weight = 0.5f, textSize = 13f), numKey(), enterKey())
+    }
+
+    /** 두벌식(쿼티) 한글 자판 */
+    private fun dubeolRows() {
+        fun keys(s: String) = s.map { ch ->
+            val shown = if (shift) DubeolComposer.SHIFTED[ch] ?: ch else ch
+            KeyDef(shown.toString(), textSize = 20f) { onJamo(shown) }
+        }.toTypedArray()
+        row(*keys(DubeolComposer.ROWS[0]))
+        row(KeyDef("", 0.5f) {}, *keys(DubeolComposer.ROWS[1]), KeyDef("", 0.5f) {})
+        row(
+            KeyDef(if (shift) "⬆" else "⇧", 1.5f, fn = true, textSize = 20f) { shift = !shift; renderKeys() },
+            *keys(DubeolComposer.ROWS[2]),
+            backspaceKey(1.5f),
+        )
+        row(symKey().copy(weight = 1.3f), langKey().copy(weight = 1.1f, textSize = 14f),
+            numKey().copy(weight = 1.1f, textSize = 14f), spaceKey(3.4f, "space"),
+            KeyDef(".", textSize = 20f) { onText(".") }, enterKey(1.4f))
     }
 
     private fun englishRows() {
@@ -347,7 +370,9 @@ class TypoKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        composer.clear()
+        cheonjiin.clear()
+        dubeol.clear()
+        qwertyKo = settings.qwertyKorean
         punctIdx = -1
         val cls = (info?.inputType ?: 0) and EditorInfo.TYPE_MASK_CLASS
         mode = if (cls == EditorInfo.TYPE_CLASS_NUMBER || cls == EditorInfo.TYPE_CLASS_PHONE) Mode.NUM else textMode
@@ -391,14 +416,22 @@ class TypoKeyboardService : InputMethodService() {
 
     private fun onConsonant(k: Int) {
         endPunct()
-        composer.consonant(k)
-        ic()?.setComposingText(composer.text(), 1)
+        cheonjiin.consonant(k)
+        ic()?.setComposingText(cheonjiin.text(), 1)
+    }
+
+    /** 두벌식: 자모 하나 입력. Shift는 한 글자 뒤 풀린다 */
+    private fun onJamo(j: Char) {
+        endPunct()
+        dubeol.add(j)
+        ic()?.setComposingText(dubeol.text(), 1)
+        if (shift) { shift = false; renderKeys() }
     }
 
     private fun onVowel(s: Char) {
         endPunct()
-        composer.vowel(s)
-        ic()?.setComposingText(composer.text(), 1)
+        cheonjiin.vowel(s)
+        ic()?.setComposingText(cheonjiin.text(), 1)
     }
 
     private fun commitComposer() {

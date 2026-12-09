@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(col) })
 
         col.addView(text("오타검색 키보드", 24f, bold = true, color = Ui.BRAND_TEXT))
-        col.addView(text("천지인 자판 · 오타 검색 · 음성 입력 · 크게 보기 · AI 편집/번역", 14f, color = Ui.SUB))
+        col.addView(text("천지인·쿼티 자판 · 오타 검색 · 음성 입력 · 크게 보기 · AI 편집/번역", 14f, color = Ui.SUB))
 
         // 1. 키보드 켜기
         col.addView(section("1. 키보드 켜기"))
@@ -65,6 +65,21 @@ class MainActivity : Activity() {
         col.addView(button("지금 쓰는 키보드 바꾸기") {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         })
+
+        // 한글 자판 고르기
+        col.addView(section("한글 자판 고르기"))
+        val layoutGroup = RadioGroup(this)
+        val opts = listOf(false to "천지인 (삼성 기본 3×4 자판)", true to "쿼티 (두벌식, 컴퓨터 자판과 같은 배열)")
+        for ((qwerty, label) in opts) {
+            layoutGroup.addView(RadioButton(this).apply {
+                id = View.generateViewId()
+                text = label
+                isChecked = settings.qwertyKorean == qwerty
+                setOnClickListener { settings.qwertyKorean = qwerty }
+            })
+        }
+        col.addView(layoutGroup)
+        col.addView(text("바꾼 자판은 다음에 키보드를 열 때부터 적용돼요.", 13f, color = Ui.SUB))
 
         // 2. 마이크
         col.addView(section("2. 음성 입력용 마이크 권한"))
@@ -242,7 +257,8 @@ class MainActivity : Activity() {
             "Groq" to "https://api.groq.com/openai/v1",
         )
 
-        private const val HELP = """• 천지인: ㅣ ㆍ ㅡ 로 모음을 만들어요 (ㅣㆍ=ㅏ, ㆍㅣ=ㅓ, ㆍㅡ=ㅗ, ㅡㆍ=ㅜ).
+        private const val HELP = """• 한글 자판은 아래 '한글 자판 고르기'에서 천지인과 쿼티(두벌식) 중에 골라요.
+• 천지인: ㅣ ㆍ ㅡ 로 모음을 만들어요 (ㅣㆍ=ㅏ, ㆍㅣ=ㅓ, ㆍㅡ=ㅗ, ㅡㆍ=ㅜ).
 • 같은 자음 키를 여러 번 누르면 ㄱ→ㅋ→ㄲ 로 바뀌어요.
 • 같은 자음을 연달아 쓰려면(ㄴ 다음 ㄴ) 중간에 스페이스를 한 번 눌러 분리하세요.
 • 123 키: 숫자 패드(1~9, 0)가 천지인 자판과 같은 크기로 나와요. 왼쪽 아래 '가'를 누르면 한글 자판으로 돌아와요.

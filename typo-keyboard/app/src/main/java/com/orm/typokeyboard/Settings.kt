@@ -28,6 +28,11 @@ class Settings(context: Context) {
         (p.getString("model_${pr.id}", "") ?: "").ifBlank { pr.defaultModel }
     fun setModel(pr: Provider, v: String) = p.edit().putString("model_${pr.id}", v.trim()).apply()
 
+    /** 한글 자판: true면 두벌식(쿼티), false면 천지인 */
+    var qwertyKorean: Boolean
+        get() = p.getBoolean("ko_qwerty", false)
+        set(v) = p.edit().putBoolean("ko_qwerty", v).apply()
+
     var customBaseUrl: String
         get() = p.getString("custom_base", "") ?: ""
         set(v) = p.edit().putString("custom_base", v.trim()).apply()
