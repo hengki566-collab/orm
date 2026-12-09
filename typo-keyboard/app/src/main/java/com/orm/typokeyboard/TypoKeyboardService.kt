@@ -917,13 +917,13 @@ class TypoKeyboardService : InputMethodService() {
             override fun onPartialResults(partialResults: Bundle?) {
                 if (!live()) return
                 val t = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!t.isNullOrBlank()) ic()?.setComposingText(segPrefix + t, 1)
+                if (!t.isNullOrBlank()) ic()?.setComposingText(voiceText(t), 1)
             }
 
             override fun onResults(results: Bundle?) {
                 if (!live()) return
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!t.isNullOrBlank()) ic()?.commitText(segPrefix + t, 1) else ic()?.finishComposingText()
+                if (!t.isNullOrBlank()) ic()?.commitText(voiceText(t), 1) else ic()?.finishComposingText()
                 restartFailures = 0
                 // 말이 잠깐 끊겨 인식이 끝나도 정지 전까지는 바로 이어 듣기
                 main.postDelayed({ startSegment(gen) }, 150)
@@ -960,6 +960,13 @@ class TypoKeyboardService : InputMethodService() {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
         }
         r.startListening(intent)
+    }
+
+    /** 받아쓴 말 → "물결"은 ~, "따봉"은 👍, "엔터"는 줄바꿈 등으로 바꾸고 앞 띄어쓰기를 붙인다 */
+    private fun voiceText(heard: String): String {
+        val t = VoiceSymbols.apply(heard)
+        val attach = t.isNotEmpty() && t[0] in "~!?.,\n"
+        return if (attach) t else segPrefix + t
     }
 
     /** 사용자가 ■ 정지를 눌렀을 때: 들은 데까지 입력창에 남기고 마이크를 완전히 끈다 */
