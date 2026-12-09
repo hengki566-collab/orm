@@ -294,7 +294,7 @@ class TypoKeyboardService : InputMethodService() {
         row(v(CheonjiinComposer.I), v(CheonjiinComposer.DOT), v(CheonjiinComposer.EU), backspaceKey())
         row(c(0), c(1), c(2), spaceKey())
         row(c(3), c(4), c(5), KeyDef(".,?!", fn = true, textSize = 17f) { onPunct() })
-        row(symKey(), langKey(), c(6), enterKey())
+        row(symKey(), c(6), langKey(), enterKey())
     }
 
     private fun englishRows() {
