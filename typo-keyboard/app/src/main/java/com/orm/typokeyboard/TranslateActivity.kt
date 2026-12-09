@@ -72,7 +72,7 @@ class TranslateActivity : Activity() {
 
         if (!settings.aiReady()) {
             col.addView(TextView(this).apply {
-                text = "번역하려면 먼저 '오타검색 키보드' 앱에서 AI를 연결해 주세요."
+                text = "번역하려면 먼저 'AI 키보드' 앱에서 AI를 연결해 주세요."
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                 setTextColor(Ui.TEXT)
             })

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">오타검색 키보드</string>
-    <string name="ime_name">오타검색 키보드 (천지인)</string>
-    <string name="subtype_ko">한국어 천지인</string>
+    <string name="app_name">AI 키보드</string>
+    <string name="ime_name">AI 키보드</string>
+    <string name="subtype_ko">한국어</string>
     <string name="translate_label">번역</string>
 </resources>

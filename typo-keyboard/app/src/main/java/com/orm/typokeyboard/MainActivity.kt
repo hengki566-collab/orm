@@ -52,14 +52,14 @@ class MainActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(col) })
 
-        col.addView(text("오타검색 키보드", 24f, bold = true, color = Ui.BRAND_TEXT))
+        col.addView(text("AI 키보드", 24f, bold = true, color = Ui.BRAND_TEXT))
         col.addView(text("천지인·쿼티 자판 · 오타 검색 · 음성 입력 · 크게 보기 · AI 편집/번역", 14f, color = Ui.SUB))
 
         // 1. 키보드 켜기
         col.addView(section("1. 키보드 켜기"))
         enableStatus = text("", 14f)
         col.addView(enableStatus)
-        col.addView(button("키보드 설정 열기 → '오타검색 키보드' 켜기") {
+        col.addView(button("키보드 설정 열기 → 'AI 키보드' 켜기") {
             startActivity(Intent(AndroidSettings.ACTION_INPUT_METHOD_SETTINGS))
         })
         col.addView(button("지금 쓰는 키보드 바꾸기") {
