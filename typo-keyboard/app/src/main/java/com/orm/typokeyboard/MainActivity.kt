@@ -105,7 +105,9 @@ class MainActivity : Activity() {
             })
         }
         col.addView(group)
-        col.addView(text("API 키", 13f))
+        col.addView(text("AI별 연결 방법 (눌러서 펼치기)", 13f, bold = true).apply { setPadding(0, dp(10f), 0, dp(2f)) })
+        for (p in Provider.entries) col.addView(guideRow(AiGuides.of(p)))
+        col.addView(text("API 키", 13f).apply { setPadding(0, dp(10f), 0, 0) })
         keyEdit = edit("", password = true)
         col.addView(keyEdit)
         col.addView(text("모델 (비워 두면 기본값)", 13f))
@@ -231,6 +233,40 @@ class MainActivity : Activity() {
     }
 
     private fun section(s: String) = text(s, 18f, bold = true).apply { setPadding(0, dp(24f), 0, dp(6f)) }
+
+    /** 누르면 펼쳐지는 AI 연결 안내 한 줄 */
+    private fun guideRow(g: AiGuide): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Ui.rounded(this@MainActivity, Ui.KEY_FN, 10f)
+            setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(4f), 0, dp(4f)) }
+        }
+        val head = text("▸  ${g.title}", 14f, bold = true)
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        body.addView(text(g.steps, 13.5f).apply {
+            setPadding(0, dp(8f), 0, dp(4f))
+            setLineSpacing(0f, 1.2f)
+            setTextIsSelectable(true)
+        })
+        for ((name, url) in g.links) {
+            body.addView(button("🔗 $name") {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                } catch (e: Exception) {
+                    Toast.makeText(this, "브라우저를 열 수 없어요: $url", Toast.LENGTH_LONG).show()
+                }
+            })
+        }
+        head.setOnClickListener {
+            val open = body.visibility != View.VISIBLE
+            body.visibility = if (open) View.VISIBLE else View.GONE
+            head.text = (if (open) "▾  " else "▸  ") + g.title
+        }
+        box.addView(head)
+        box.addView(body)
+        return box
+    }
 
     private fun button(s: String, onClick: () -> Unit) = Button(this).apply {
         text = s
