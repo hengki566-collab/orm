@@ -34,7 +34,7 @@ import android.widget.TextView
 import java.util.concurrent.Executors
 
 /**
- * 천지인 한글 키보드 + 오타 검색 + 음성 입력 + AI 번역.
+ * 천지인 한글 키보드 + 음성 입력 + AI 편집 + AI 번역 + 크게 보기.
  */
 class TypoKeyboardService : InputMethodService() {
 
@@ -172,10 +172,9 @@ class TypoKeyboardService : InputMethodService() {
         }
         micBtn = Ui.chip(this, "🎤") { toggleVoice() }
         bar.addView(micBtn, barLp(0f))
-        bar.addView(Ui.chip(this, "✓ 오타 검색", accent = true) { runCheck() }.small(), barLp(1f))
-        bar.addView(Ui.chip(this, "🌐 번역") { showLanguagePicker() }.small(), barLp(0.85f))
-        editBtn = Ui.chip(this, editLabel()) { aiEdit(EditStyle.TIDY, null, null) }.small()
-        bar.addView(editBtn, barLp(1.15f))
+        bar.addView(Ui.chip(this, "🌐 번역") { showLanguagePicker() }.small(), barLp(1f))
+        editBtn = Ui.chip(this, editLabel(), accent = true) { aiEdit(EditStyle.TIDY, null, null) }.small()
+        bar.addView(editBtn, barLp(1.4f))
         bigBtn = Ui.chip(this, "⤢") { toggleBig() }
         bar.addView(bigBtn, barLp(0f))
         r.addView(bar, LinearLayout.LayoutParams(-1, dp(46f)))
@@ -546,15 +545,6 @@ class TypoKeyboardService : InputMethodService() {
         ic.endBatchEdit()
     }
 
-    private fun mapCursor(cursor: Int, applied: List<TypoChecker.Issue>): Int {
-        var delta = 0
-        for (i in applied.sortedBy { it.start }) {
-            if (i.end <= cursor) delta += i.replacement.length - (i.end - i.start)
-            else if (i.start < cursor) return i.start + delta + i.replacement.length
-        }
-        return cursor + delta
-    }
-
     // ───────────────────────── 크게 보기 ─────────────────────────
 
     private fun toggleBig() {
@@ -615,109 +605,6 @@ class TypoKeyboardService : InputMethodService() {
         if (f.offset < 0) return
         commitAll()
         ic()?.setSelection(f.offset + f.text.length, f.offset + f.text.length)
-    }
-
-    // ───────────────────────── 오타 검색 ─────────────────────────
-
-    private fun runCheck() {
-        if (isBlockedField()) return
-        commitAll()
-        hidePanel()
-        val f = readField() ?: return
-        if (f.text.isBlank()) {
-            showMsg("검사할 글이 없어요")
-            return
-        }
-        val useAi = settings.aiProofread && settings.aiReady()
-        showIssues(TypoChecker.check(f.text), aiPending = useAi, aiCorrected = null)
-        if (useAi) {
-            val seq = ++requestSeq
-            runAi(Languages.PROOFREAD_PROMPT, Languages.wrap(f.text), seq) { corrected ->
-                val cur = readField()
-                if (cur != null && cur.text == f.text) {
-                    showIssues(TypoChecker.check(cur.text), aiPending = false,
-                        aiCorrected = corrected.takeIf { it != cur.text })
-                }
-            }
-        }
-    }
-
-    private fun showIssues(issues: List<TypoChecker.Issue>, aiPending: Boolean, aiCorrected: String?) {
-        val views = mutableListOf<View>()
-        if (issues.size > 1) views += Ui.chip(this, "모두 고치기 (${issues.size})", accent = true) { fixAll() }
-        for (i in issues) views += issueChip(i)
-        if (aiCorrected != null) views += Ui.chip(this, "✨ AI 교정 보기", accent = true) { showAiProofread(aiCorrected) }
-        if (aiPending) views += label("AI 검사 중…")
-        if (views.isEmpty()) views += label("✓ 오타를 찾지 못했어요")
-        views += closeChip()
-        setStrip(views)
-    }
-
-    private fun visible(s: String) = if (s.isBlank()) "␣".repeat(s.length.coerceAtLeast(1)) else s
-
-    private fun issueChip(i: TypoChecker.Issue): View {
-        val head = "${visible(i.original)} → ${visible(i.replacement)}"
-        val sp = SpannableString("$head\n${i.reason}")
-        sp.setSpan(RelativeSizeSpan(0.72f), head.length + 1, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        sp.setSpan(ForegroundColorSpan(Ui.SUB), head.length + 1, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        return Ui.chip(this, "") { fixOne(i) }.apply {
-            text = sp
-            setPadding(dp(10f), dp(2f), dp(10f), dp(2f))
-            maxLines = 2
-        }
-    }
-
-    private fun fixOne(issue: TypoChecker.Issue) {
-        val f = readField() ?: return
-        val match = TypoChecker.check(f.text).firstOrNull {
-            it.start == issue.start && it.original == issue.original && it.replacement == issue.replacement
-        }
-        if (match == null) {
-            runCheck()
-            return
-        }
-        replaceField(f, TypoChecker.apply(f.text, listOf(match)), mapCursor(f.cursor, listOf(match)))
-        main.postDelayed({ recheckRulesOnly() }, 200)
-    }
-
-    private fun fixAll() {
-        val f = readField() ?: return
-        val issues = TypoChecker.check(f.text)
-        if (issues.isEmpty()) {
-            showMsg("✓ 오타를 찾지 못했어요")
-            return
-        }
-        replaceField(f, TypoChecker.apply(f.text, issues), mapCursor(f.cursor, issues))
-        main.postDelayed({ recheckRulesOnly(fixedCount = issues.size) }, 200)
-    }
-
-    private fun recheckRulesOnly(fixedCount: Int = 0) {
-        val f = readField() ?: return
-        val issues = TypoChecker.check(f.text)
-        if (issues.isEmpty()) {
-            setStrip(listOf(label(if (fixedCount > 0) "✓ ${fixedCount}곳을 고쳤어요" else "✓ 다 고쳤어요"), closeChip()))
-        } else {
-            showIssues(issues, aiPending = false, aiCorrected = null)
-        }
-    }
-
-    private fun showAiProofread(corrected: String) {
-        val original = readField()?.text ?: return
-        showPanel("✨ AI 교정본", corrected, listOf(
-            Ui.chip(this, "이걸로 바꾸기", accent = true) {
-                val f = readField()
-                if (f != null && f.text == original) {
-                    replaceField(f, corrected, corrected.length)
-                    hidePanel()
-                    setStrip(listOf(label("✓ AI 교정을 적용했어요"),
-                        Ui.chip(this, "되돌리기") { undo(corrected, original) }, closeChip()))
-                } else {
-                    showMsg("글이 바뀌었어요. 다시 검사해 주세요")
-                    hidePanel()
-                }
-            },
-            Ui.chip(this, "닫기") { hidePanel() },
-        ))
     }
 
     private fun undo(current: String, original: String) {
@@ -905,8 +792,7 @@ class TypoKeyboardService : InputMethodService() {
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (!t.isNullOrEmpty()) ic()?.commitText(t, 1) else ic()?.finishComposingText()
                 stopVoice()
-                if (!t.isNullOrEmpty() && settings.checkAfterVoice) main.postDelayed({ runCheck() }, 250)
-                else clearStrip()
+                clearStrip()
             }
 
             override fun onError(error: Int) {

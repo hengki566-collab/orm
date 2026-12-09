@@ -32,14 +32,6 @@ class Settings(context: Context) {
         get() = p.getString("custom_base", "") ?: ""
         set(v) = p.edit().putString("custom_base", v.trim()).apply()
 
-    var aiProofread: Boolean
-        get() = p.getBoolean("ai_proofread", false)
-        set(v) = p.edit().putBoolean("ai_proofread", v).apply()
-
-    var checkAfterVoice: Boolean
-        get() = p.getBoolean("check_after_voice", true)
-        set(v) = p.edit().putBoolean("check_after_voice", v).apply()
-
     var recentLanguages: List<String>
         get() = (p.getString("recent_langs", "en,ko,ja,zh") ?: "").split(',').filter { it.isNotBlank() }
         set(v) = p.edit().putString("recent_langs", v.joinToString(",")).apply()

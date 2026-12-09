@@ -14,7 +14,6 @@ import android.util.TypedValue
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -54,7 +53,7 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(col) })
 
         col.addView(text("오타검색 키보드", 24f, bold = true, color = Ui.BRAND))
-        col.addView(text("천지인 자판 · 오타 검색 · 음성 입력 · AI 번역", 14f, color = Ui.SUB))
+        col.addView(text("천지인 자판 · 클로드 편집 · AI 번역 · 음성 입력 · 크게 보기", 14f, color = Ui.SUB))
 
         // 1. 키보드 켜기
         col.addView(section("1. 키보드 켜기"))
@@ -117,23 +116,10 @@ class MainActivity : Activity() {
         aiStatus = text("", 14f)
         col.addView(aiStatus)
 
-        // 4. 옵션
-        col.addView(section("4. 옵션"))
-        col.addView(CheckBox(this).apply {
-            text = "오타 검색할 때 AI로도 한 번 더 검사 (AI 사용료 발생)"
-            isChecked = settings.aiProofread
-            setOnCheckedChangeListener { _, c -> settings.aiProofread = c }
-        })
-        col.addView(CheckBox(this).apply {
-            text = "음성 입력이 끝나면 자동으로 오타 검색"
-            isChecked = settings.checkAfterVoice
-            setOnCheckedChangeListener { _, c -> settings.checkAfterVoice = c }
-        })
-
-        // 5. 연습
-        col.addView(section("5. 여기서 써 보세요"))
+        // 4. 연습
+        col.addView(section("4. 여기서 써 보세요"))
         col.addView(EditText(this).apply {
-            hint = "예: 내일 할께요 몇일 뒤에 봬요"
+            hint = "예: 내일 할께요 몇일 뒤에 봬요 → ✨ 편집을 눌러 보세요"
             minLines = 3
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         })
@@ -171,7 +157,7 @@ class MainActivity : Activity() {
 
     private fun refreshAiStatus() {
         aiStatus.text = if (settings.aiReady()) "✓ 사용 중: ${settings.provider.label} · ${settings.model()}"
-        else "✗ 아직 연결 안 됨 (오타 검색은 AI 없이도 돼요)"
+        else "✗ 아직 연결 안 됨 (편집·번역은 AI를 연결해야 쓸 수 있어요)"
     }
 
     private fun loadFields() {
@@ -259,8 +245,7 @@ class MainActivity : Activity() {
         private const val HELP = """• 천지인: ㅣ ㆍ ㅡ 로 모음을 만들어요 (ㅣㆍ=ㅏ, ㆍㅣ=ㅓ, ㆍㅡ=ㅗ, ㅡㆍ=ㅜ).
 • 같은 자음 키를 여러 번 누르면 ㄱ→ㅋ→ㄲ 로 바뀌어요.
 • 같은 자음을 연달아 쓰려면(ㄴ 다음 ㄴ) 중간에 스페이스를 한 번 눌러 분리하세요.
-• ✓ 오타 검색: 지금 입력창에 쓴 글을 검사해서, 누르면 바로 고쳐져요.
-• ✨ 클로드 편집: 입력창에 쓴 글을 AI가 깔끔하게 다시 정리해서 바로 바꿔 줘요.
+• ✨ 클로드 편집: 입력창에 쓴 글을 AI가 오타까지 고쳐 깔끔하게 다시 정리해서 바로 바꿔 줘요.
   그다음 '공손하게 / 짧게 / 친근하게'를 누르면 그 말투로 다시 고쳐 주고, '되돌리기'로 원래 글로 돌아가요.
   (다른 AI를 연결하면 버튼 이름이 'AI 편집'으로 바뀌어요)
 • ⤢ 크게 보기: 카톡 입력창이 한두 줄만 보여 불편할 때 누르면, 쓰는 글 전체가 키보드 위에 크게 보여요.
@@ -268,6 +253,6 @@ class MainActivity : Activity() {
 • 🌐 번역: 나라를 고르면 입력창의 글이 그 나라 말로 바로 바뀌어요. '되돌리기'로 원래대로.
 • 받은 메시지 번역: 카톡 메시지를 길게 눌러 '공유' → '번역'을 고르세요.
   또는 '복사'한 뒤, 입력창이 빈 상태에서 🌐 번역을 누르면 복사한 글을 번역해 보여 줘요.
-• 🎤: 말하면 글자로 입력돼요. 끝나면 자동으로 오타 검색을 해요."""
+• 🎤: 말하면 글자로 입력돼요. 다 말한 뒤 ✨ 편집을 누르면 깔끔하게 정리돼요."""
     }
 }

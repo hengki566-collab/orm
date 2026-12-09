@@ -47,11 +47,6 @@ object Languages {
             "Keep the tone (casual or polite), emoji, line breaks, names and numbers. " +
             "If the text is already in ${target.englishName}, return it unchanged."
 
-    const val PROOFREAD_PROMPT =
-        "You proofread chat messages. Fix spelling mistakes, typos and spacing in the text inside the <text> tags, " +
-            "in whatever language it is written. Keep the meaning, tone, slang, emoji and line breaks; " +
-            "do not rephrase, translate or add anything. Reply with the corrected text only."
-
     fun editPrompt(style: EditStyle) =
         "You edit chat messages before they are sent. Rewrite the text inside the <text> tags so it reads clearly " +
             "and naturally and is well organized, fixing typos, spacing and grammar. " +
