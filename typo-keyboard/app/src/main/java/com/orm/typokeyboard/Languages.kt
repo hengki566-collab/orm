@@ -1,5 +1,13 @@
 package com.orm.typokeyboard
 
+/** AI 편집 말투 */
+enum class EditStyle(val label: String, val instruction: String) {
+    TIDY("깔끔하게", ""),
+    POLITE("공손하게", "Make it polite and respectful (in Korean, use 존댓말 such as -요 or -습니다). "),
+    SHORT("짧게", "Make it as short and concise as possible while keeping every key point. "),
+    FRIENDLY("친근하게", "Make it warm and friendly, in a casual tone. "),
+}
+
 data class Language(val code: String, val label: String, val englishName: String)
 
 object Languages {
@@ -43,6 +51,17 @@ object Languages {
         "You proofread chat messages. Fix spelling mistakes, typos and spacing in the text inside the <text> tags, " +
             "in whatever language it is written. Keep the meaning, tone, slang, emoji and line breaks; " +
             "do not rephrase, translate or add anything. Reply with the corrected text only."
+
+    fun editPrompt(style: EditStyle) =
+        "You edit chat messages before they are sent. Rewrite the text inside the <text> tags so it reads clearly " +
+            "and naturally and is well organized, fixing typos, spacing and grammar. " +
+            "Keep the same language, the writer's meaning and every fact, name, number, date and emoji. " +
+            "Do not add new information, greetings or sign-offs. " +
+            (style.instruction.ifEmpty {
+                "Keep roughly the same tone and formality, and about the same length (shorter only if it repeats itself). "
+            }) +
+            "Use line breaks or a short list only if the message covers several separate items. " +
+            "Reply with the edited text only."
 
     fun wrap(text: String) = "<text>\n$text\n</text>"
 }

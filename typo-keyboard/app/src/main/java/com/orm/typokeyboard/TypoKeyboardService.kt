@@ -29,6 +29,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.util.concurrent.Executors
 
@@ -71,6 +72,15 @@ class TypoKeyboardService : InputMethodService() {
     private lateinit var strip: LinearLayout
     private lateinit var stripScroll: HorizontalScrollView
     private lateinit var micBtn: TextView
+    private lateinit var editBtn: TextView
+    private lateinit var bigBox: LinearLayout
+    private lateinit var bigScroll: ScrollView
+    private lateinit var bigText: TextView
+    private lateinit var bigBtn: TextView
+    private var bigMode = false
+    private var bigTall = false
+    private lateinit var bigSizeBtn: TextView
+    private var bigField: Field? = null
     private lateinit var keys: LinearLayout
 
     private var recognizer: SpeechRecognizer? = null
@@ -122,24 +132,65 @@ class TypoKeyboardService : InputMethodService() {
         panel.addView(panelButtons)
         r.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(3f), 0, dp(3f), dp(4f)) })
 
+        // ── 크게 보기: 입력창 글 전체를 키보드 위에 크게 보여 준다 ──
+        bigBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Ui.rounded(this@TypoKeyboardService, Ui.KEY, 10f)
+            setPadding(dp(12f), dp(6f), dp(8f), dp(6f))
+            visibility = View.GONE
+        }
+        val bigHead = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        bigHead.addView(label("크게 보기 · 글자를 누르면 커서가 그리로 가요", 12f).apply { setPadding(0, 0, 0, 0) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        bigSizeBtn = Ui.chip(this, "더 크게") { toggleBigSize() }.small()
+        bigHead.addView(bigSizeBtn, LinearLayout.LayoutParams(-2, dp(30f)).apply { setMargins(dp(4f), 0, 0, 0) })
+        bigHead.addView(Ui.chip(this, "맨 끝") { moveCursorToEnd() }.small(), LinearLayout.LayoutParams(-2, dp(30f)).apply { setMargins(dp(4f), 0, dp(4f), 0) })
+        bigHead.addView(Ui.chip(this, "닫기") { toggleBig() }.small(), LinearLayout.LayoutParams(-2, dp(30f)))
+        bigBox.addView(bigHead)
+        bigText = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            setTextColor(Ui.TEXT)
+            setLineSpacing(0f, 1.25f)
+            setPadding(0, dp(6f), 0, dp(6f))
+        }
+        bigText.setOnTouchListener { v, e ->
+            if (e.actionMasked == MotionEvent.ACTION_UP) {
+                tapBig((v as TextView).getOffsetForPosition(e.x, e.y))
+            }
+            true
+        }
+        bigScroll = ScrollView(this).apply { addView(bigText) }
+        bigBox.addView(bigScroll, LinearLayout.LayoutParams(-1, dp(190f)))
+        r.addView(bigBox, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(3f), 0, dp(3f), dp(4f)) })
+
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         micBtn = Ui.chip(this, "🎤") { toggleVoice() }
-        bar.addView(micBtn, barLp())
-        bar.addView(Ui.chip(this, "✓ 오타 검색", accent = true) { runCheck() }, barLp())
-        bar.addView(Ui.chip(this, "🌐 번역") { showLanguagePicker() }, barLp())
+        bar.addView(micBtn, barLp(0f))
+        bar.addView(Ui.chip(this, "✓ 오타 검색", accent = true) { runCheck() }.small(), barLp(1f))
+        bar.addView(Ui.chip(this, "🌐 번역") { showLanguagePicker() }.small(), barLp(0.85f))
+        editBtn = Ui.chip(this, editLabel()) { aiEdit(EditStyle.TIDY, null, null) }.small()
+        bar.addView(editBtn, barLp(1.15f))
+        bigBtn = Ui.chip(this, "⤢") { toggleBig() }
+        bar.addView(bigBtn, barLp(0f))
+        r.addView(bar, LinearLayout.LayoutParams(-1, dp(46f)))
+
+        // 검사 결과·언어 선택 등은 버튼 줄 아래 한 줄에 (내용이 있을 때만 보임)
         strip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         stripScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
+            visibility = View.GONE
             addView(strip, LinearLayout.LayoutParams(-2, -1))
         }
-        bar.addView(stripScroll, LinearLayout.LayoutParams(0, dp(48f), 1f))
-        r.addView(bar, LinearLayout.LayoutParams(-1, dp(50f)))
+        r.addView(stripScroll, LinearLayout.LayoutParams(-1, dp(48f)))
 
         keys = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         r.addView(keys, LinearLayout.LayoutParams(-1, -2))
@@ -149,7 +200,17 @@ class TypoKeyboardService : InputMethodService() {
         return r
     }
 
-    private fun barLp() = LinearLayout.LayoutParams(-2, dp(38f)).apply { setMargins(dp(3f), 0, dp(3f), 0) }
+    private fun barLp(weight: Float) =
+        LinearLayout.LayoutParams(if (weight == 0f) -2 else 0, dp(38f), weight).apply { setMargins(dp(3f), 0, dp(3f), 0) }
+
+    private fun TextView.small() = apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setPadding(dp(4f), 0, dp(4f), 0)
+        maxLines = 1
+    }
+
+    /** 고른 AI가 Claude면 '클로드 편집', 다른 AI면 'AI 편집' */
+    private fun editLabel() = if (settings.provider == Provider.CLAUDE) "✨ 클로드 편집" else "✨ AI 편집"
 
     private fun renderKeys() {
         if (root == null) return
@@ -260,6 +321,8 @@ class TypoKeyboardService : InputMethodService() {
         if (root != null) {
             clearStrip()
             hidePanel()
+            editBtn.text = editLabel()
+            refreshBig()
         }
     }
 
@@ -283,6 +346,7 @@ class TypoKeyboardService : InputMethodService() {
             punctIdx = -1
             ic()?.finishComposingText()
         }
+        refreshBig()
     }
 
     private fun onConsonant(k: Int) {
@@ -403,11 +467,15 @@ class TypoKeyboardService : InputMethodService() {
                 gravity = Gravity.CENTER_VERTICAL
             })
         }
+        stripScroll.visibility = if (views.isEmpty()) View.GONE else View.VISIBLE
         stripScroll.post { stripScroll.scrollTo(0, 0) }
     }
 
     private fun showMsg(t: String) = setStrip(listOf(label(t)))
-    private fun clearStrip() = strip.removeAllViews()
+    private fun clearStrip() {
+        strip.removeAllViews()
+        stripScroll.visibility = View.GONE
+    }
     private fun closeChip() = Ui.chip(this, "✕") { clearStrip(); hidePanel() }
 
     private fun showPanel(title: String, text: String, buttons: List<View>) {
@@ -485,6 +553,68 @@ class TypoKeyboardService : InputMethodService() {
             else if (i.start < cursor) return i.start + delta + i.replacement.length
         }
         return cursor + delta
+    }
+
+    // ───────────────────────── 크게 보기 ─────────────────────────
+
+    private fun toggleBig() {
+        bigMode = !bigMode
+        bigBox.visibility = if (bigMode) View.VISIBLE else View.GONE
+        bigBtn.text = if (bigMode) "⤡" else "⤢"
+        refreshBig()
+    }
+
+    private fun toggleBigSize() {
+        bigTall = !bigTall
+        bigScroll.layoutParams = bigScroll.layoutParams.apply { height = dp(if (bigTall) 320f else 190f) }
+        bigSizeBtn.text = if (bigTall) "작게" else "더 크게"
+        refreshBig()
+    }
+
+    /** 입력창 내용이 바뀌거나 커서가 움직일 때마다 큰 화면을 다시 그린다 */
+    private fun refreshBig() {
+        if (!bigMode || root == null) return
+        val f = readField()
+        bigField = f
+        if (f == null || f.text.isEmpty()) {
+            bigText.text = SpannableString("여기에 쓰는 글이 크게 보여요").apply {
+                setSpan(ForegroundColorSpan(Ui.SUB), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            return
+        }
+        val c = f.cursor.coerceIn(0, f.text.length)
+        val sb = android.text.SpannableStringBuilder(f.text)
+        sb.insert(c, CURSOR)
+        sb.setSpan(ForegroundColorSpan(Ui.BRAND), c, c + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(android.text.style.StyleSpan(Typeface.BOLD), c, c + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        bigText.text = sb
+        bigText.post {
+            val layout = bigText.layout ?: return@post
+            val line = layout.getLineForOffset(c)
+            val y = layout.getLineTop(line) - bigScroll.height / 3
+            bigScroll.scrollTo(0, y.coerceAtLeast(0))
+        }
+    }
+
+    /** 큰 화면에서 누른 자리로 입력창 커서를 옮긴다 */
+    private fun tapBig(offsetInView: Int) {
+        val f = bigField ?: return
+        if (f.offset < 0) {
+            showMsg("이 앱에서는 커서를 옮길 수 없어요")
+            return
+        }
+        val c = f.cursor.coerceIn(0, f.text.length)
+        // 화면에는 커서 표시(1글자)가 끼어 있으므로 그 뒤는 1을 빼 준다
+        val pos = (if (offsetInView > c) offsetInView - 1 else offsetInView).coerceIn(0, f.text.length)
+        commitAll()
+        ic()?.setSelection(f.offset + pos, f.offset + pos)
+    }
+
+    private fun moveCursorToEnd() {
+        val f = readField() ?: return
+        if (f.offset < 0) return
+        commitAll()
+        ic()?.setSelection(f.offset + f.text.length, f.offset + f.text.length)
     }
 
     // ───────────────────────── 오타 검색 ─────────────────────────
@@ -598,6 +728,58 @@ class TypoKeyboardService : InputMethodService() {
         } else {
             showMsg("글이 바뀌어서 되돌릴 수 없어요")
         }
+    }
+
+    // ───────────────────────── 클로드(AI) 편집 ─────────────────────────
+
+    /**
+     * 입력창 글을 AI가 다시 정리해서 바로 바꿔 넣는다.
+     * original: 다른 말투로 다시 고칠 때의 원문, expected: 그때 입력창에 있어야 할 글(직전 편집 결과)
+     */
+    private fun aiEdit(style: EditStyle, original: String?, expected: String?) {
+        if (isBlockedField()) return
+        commitAll()
+        hidePanel()
+        if (!settings.aiReady()) {
+            setStrip(listOf(label("편집하려면 AI를 연결해 주세요"),
+                Ui.chip(this, "AI 연결하기", accent = true) { openSettings() }, closeChip()))
+            return
+        }
+        val f = readField() ?: return
+        if (expected != null && f.text != expected) {
+            showMsg("글이 바뀌었어요. ✨ 편집을 다시 눌러 주세요")
+            return
+        }
+        val source = original ?: f.text
+        if (source.isBlank()) {
+            showMsg("정리할 글이 없어요. 입력창에 먼저 써 주세요")
+            return
+        }
+        val before = f.text
+        val seq = ++requestSeq
+        showMsg("✨ ${style.label} 고치는 중…")
+        runAi(Languages.editPrompt(style), Languages.wrap(source), seq) { result ->
+            val cur = readField()
+            if (cur != null && cur.text == before) {
+                replaceField(cur, result, result.length)
+                showEditDone(source, result, style)
+            } else {
+                clearStrip()
+                showPanel("✨ ${style.label} 고친 글", result, resultButtons(result))
+            }
+        }
+    }
+
+    private fun showEditDone(original: String, edited: String, style: EditStyle) {
+        val views = mutableListOf<View>(
+            label("✓ ${style.label} 고쳤어요"),
+            Ui.chip(this, "되돌리기") { undo(edited, original) },
+        )
+        for (s in EditStyle.entries) {
+            if (s != style) views += Ui.chip(this, s.label) { aiEdit(s, original, edited) }
+        }
+        views += closeChip()
+        setStrip(views)
     }
 
     // ───────────────────────── 번역 ─────────────────────────
@@ -766,5 +948,6 @@ class TypoKeyboardService : InputMethodService() {
 
     companion object {
         private const val PUNCT = ".,?!"
+        private const val CURSOR = "▏"
     }
 }

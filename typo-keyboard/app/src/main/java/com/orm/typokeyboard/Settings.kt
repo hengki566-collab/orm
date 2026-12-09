@@ -6,7 +6,7 @@ enum class Provider(val id: String, val label: String, val defaultModel: String,
     CLAUDE("claude", "Claude (Anthropic)", "claude-opus-5-5", "sk-ant-…  (console.anthropic.com)"),
     OPENAI("openai", "ChatGPT (OpenAI)", "gpt-4.1-mini", "sk-…  (platform.openai.com)"),
     GEMINI("gemini", "Gemini (Google)", "gemini-2.5-flash", "AIza…  (aistudio.google.com)"),
-    CUSTOM("custom", "기타 AI (OpenAI 호환 주소)", "", "해당 서비스의 API 키");
+    CUSTOM("custom", "기타 AI (OpenRouter · DeepSeek · Grok 등)", "", "해당 서비스의 API 키");
 
     companion object {
         fun of(id: String?) = entries.firstOrNull { it.id == id } ?: CLAUDE

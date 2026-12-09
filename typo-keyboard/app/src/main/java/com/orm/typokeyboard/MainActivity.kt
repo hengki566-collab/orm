@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var modelEdit: EditText
     private lateinit var baseEdit: EditText
     private lateinit var baseLabel: TextView
+    private lateinit var presetRow: LinearLayout
     private lateinit var aiStatus: TextView
     private var selected = Provider.CLAUDE
     private val io = Executors.newSingleThreadExecutor()
@@ -73,8 +74,13 @@ class MainActivity : Activity() {
         col.addView(button("마이크 권한 허용") { requestMic() })
 
         // 3. AI 연결
-        col.addView(section("3. 번역에 쓸 AI 연결"))
-        col.addView(text("원하는 AI를 고르고 그 회사에서 받은 API 키를 넣어 주세요. 키는 이 휴대폰 안에만 저장돼요.", 13f, color = Ui.SUB))
+        col.addView(section("3. 내가 쓰는 AI 연결 (번역 · 클로드 편집)"))
+        col.addView(text(
+            "각자 쓰는 AI를 고르고, 그 회사에서 받은 본인의 API 키를 넣어 주세요. " +
+                "사용료는 키 주인의 계정에서 나가고, 키는 이 휴대폰 안에만 저장돼요.", 13f, color = Ui.SUB))
+        col.addView(text(
+            "※ ChatGPT Plus, Claude Pro 같은 월 구독은 다른 앱에서 쓸 수 없게 되어 있어요. " +
+                "각 회사 개발자 페이지에서 API 키를 따로 만들어야 하고, 쓴 만큼 요금이 나가요.", 13f, color = Ui.BRAND))
         val group = RadioGroup(this)
         for (p in Provider.entries) {
             group.addView(RadioButton(this).apply {
@@ -91,10 +97,16 @@ class MainActivity : Activity() {
         col.addView(text("모델 (비워 두면 기본값)", 13f))
         modelEdit = edit("")
         col.addView(modelEdit)
-        baseLabel = text("주소 (예: https://api.example.com/v1)", 13f)
+        baseLabel = text("주소 (아래에서 고르거나 직접 입력. 모델 이름은 그 서비스 안내를 보고 넣어 주세요)", 13f)
         col.addView(baseLabel)
         baseEdit = edit("https://…/v1")
         col.addView(baseEdit)
+        presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((name, url) in PRESETS) {
+            presetRow.addView(Ui.chip(this, name) { baseEdit.setText(url) },
+                LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, dp(4f), dp(6f), dp(4f)) })
+        }
+        col.addView(android.widget.HorizontalScrollView(this).apply { addView(presetRow) })
         col.addView(button("저장하고 이 AI 사용") {
             saveFields()
             settings.provider = selected
@@ -170,6 +182,7 @@ class MainActivity : Activity() {
         val custom = selected == Provider.CUSTOM
         baseEdit.visibility = if (custom) View.VISIBLE else View.GONE
         baseLabel.visibility = baseEdit.visibility
+        presetRow.visibility = baseEdit.visibility
         baseEdit.setText(settings.customBaseUrl)
     }
 
@@ -234,10 +247,24 @@ class MainActivity : Activity() {
     companion object {
         const val EXTRA_REQUEST_MIC = "request_mic"
 
+        /** OpenAI 호환 주소를 주는 서비스들 */
+        private val PRESETS = listOf(
+            "OpenRouter (여러 AI)" to "https://openrouter.ai/api/v1",
+            "DeepSeek" to "https://api.deepseek.com/v1",
+            "Grok (xAI)" to "https://api.x.ai/v1",
+            "Mistral" to "https://api.mistral.ai/v1",
+            "Groq" to "https://api.groq.com/openai/v1",
+        )
+
         private const val HELP = """• 천지인: ㅣ ㆍ ㅡ 로 모음을 만들어요 (ㅣㆍ=ㅏ, ㆍㅣ=ㅓ, ㆍㅡ=ㅗ, ㅡㆍ=ㅜ).
 • 같은 자음 키를 여러 번 누르면 ㄱ→ㅋ→ㄲ 로 바뀌어요.
 • 같은 자음을 연달아 쓰려면(ㄴ 다음 ㄴ) 중간에 스페이스를 한 번 눌러 분리하세요.
 • ✓ 오타 검색: 지금 입력창에 쓴 글을 검사해서, 누르면 바로 고쳐져요.
+• ✨ 클로드 편집: 입력창에 쓴 글을 AI가 깔끔하게 다시 정리해서 바로 바꿔 줘요.
+  그다음 '공손하게 / 짧게 / 친근하게'를 누르면 그 말투로 다시 고쳐 주고, '되돌리기'로 원래 글로 돌아가요.
+  (다른 AI를 연결하면 버튼 이름이 'AI 편집'으로 바뀌어요)
+• ⤢ 크게 보기: 카톡 입력창이 한두 줄만 보여 불편할 때 누르면, 쓰는 글 전체가 키보드 위에 크게 보여요.
+  글자를 누르면 커서가 그 자리로 가고, '더 크게'로 창을 더 키울 수 있어요. 다시 누르면 원래대로.
 • 🌐 번역: 나라를 고르면 입력창의 글이 그 나라 말로 바로 바뀌어요. '되돌리기'로 원래대로.
 • 받은 메시지 번역: 카톡 메시지를 길게 눌러 '공유' → '번역'을 고르세요.
   또는 '복사'한 뒤, 입력창이 빈 상태에서 🌐 번역을 누르면 복사한 글을 번역해 보여 줘요.
