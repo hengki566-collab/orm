@@ -1,0 +1,246 @@
+package com.orm.typokeyboard
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings as AndroidSettings
+import android.text.InputType
+import android.util.TypedValue
+import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.util.concurrent.Executors
+
+/** 설치 후 처음 여는 화면: 키보드 켜기, 마이크 권한, AI 연결, 연습장. */
+class MainActivity : Activity() {
+
+    private lateinit var settings: Settings
+    private lateinit var enableStatus: TextView
+    private lateinit var micStatus: TextView
+    private lateinit var keyEdit: EditText
+    private lateinit var modelEdit: EditText
+    private lateinit var baseEdit: EditText
+    private lateinit var baseLabel: TextView
+    private lateinit var aiStatus: TextView
+    private var selected = Provider.CLAUDE
+    private val io = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun dp(v: Float) = Ui.dp(this, v)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        settings = Settings(this)
+        selected = settings.provider
+
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20f), dp(24f), dp(20f), dp(40f))
+        }
+        setContentView(ScrollView(this).apply { addView(col) })
+
+        col.addView(text("오타검색 키보드", 24f, bold = true, color = Ui.BRAND))
+        col.addView(text("천지인 자판 · 오타 검색 · 음성 입력 · AI 번역", 14f, color = Ui.SUB))
+
+        // 1. 키보드 켜기
+        col.addView(section("1. 키보드 켜기"))
+        enableStatus = text("", 14f)
+        col.addView(enableStatus)
+        col.addView(button("키보드 설정 열기 → '오타검색 키보드' 켜기") {
+            startActivity(Intent(AndroidSettings.ACTION_INPUT_METHOD_SETTINGS))
+        })
+        col.addView(button("지금 쓰는 키보드 바꾸기") {
+            getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+        })
+
+        // 2. 마이크
+        col.addView(section("2. 음성 입력용 마이크 권한"))
+        micStatus = text("", 14f)
+        col.addView(micStatus)
+        col.addView(button("마이크 권한 허용") { requestMic() })
+
+        // 3. AI 연결
+        col.addView(section("3. 번역에 쓸 AI 연결"))
+        col.addView(text("원하는 AI를 고르고 그 회사에서 받은 API 키를 넣어 주세요. 키는 이 휴대폰 안에만 저장돼요.", 13f, color = Ui.SUB))
+        val group = RadioGroup(this)
+        for (p in Provider.entries) {
+            group.addView(RadioButton(this).apply {
+                id = View.generateViewId()
+                text = p.label
+                isChecked = p == selected
+                setOnClickListener { saveFields(); selected = p; loadFields() }
+            })
+        }
+        col.addView(group)
+        col.addView(text("API 키", 13f))
+        keyEdit = edit("", password = true)
+        col.addView(keyEdit)
+        col.addView(text("모델 (비워 두면 기본값)", 13f))
+        modelEdit = edit("")
+        col.addView(modelEdit)
+        baseLabel = text("주소 (예: https://api.example.com/v1)", 13f)
+        col.addView(baseLabel)
+        baseEdit = edit("https://…/v1")
+        col.addView(baseEdit)
+        col.addView(button("저장하고 이 AI 사용") {
+            saveFields()
+            settings.provider = selected
+            refreshAiStatus()
+            Toast.makeText(this, "${selected.label} 저장했어요", Toast.LENGTH_SHORT).show()
+        })
+        col.addView(button("연결 테스트 (\"안녕\" → English)") { testAi() })
+        aiStatus = text("", 14f)
+        col.addView(aiStatus)
+
+        // 4. 옵션
+        col.addView(section("4. 옵션"))
+        col.addView(CheckBox(this).apply {
+            text = "오타 검색할 때 AI로도 한 번 더 검사 (AI 사용료 발생)"
+            isChecked = settings.aiProofread
+            setOnCheckedChangeListener { _, c -> settings.aiProofread = c }
+        })
+        col.addView(CheckBox(this).apply {
+            text = "음성 입력이 끝나면 자동으로 오타 검색"
+            isChecked = settings.checkAfterVoice
+            setOnCheckedChangeListener { _, c -> settings.checkAfterVoice = c }
+        })
+
+        // 5. 연습
+        col.addView(section("5. 여기서 써 보세요"))
+        col.addView(EditText(this).apply {
+            hint = "예: 내일 할께요 몇일 뒤에 봬요"
+            minLines = 3
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        })
+
+        col.addView(section("사용법"))
+        col.addView(text(HELP, 14f))
+
+        loadFields()
+        if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true) requestMic()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshStatus()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        saveFields()
+    }
+
+    override fun onDestroy() {
+        io.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun refreshStatus() {
+        val imm = getSystemService(InputMethodManager::class.java)
+        val enabled = imm.enabledInputMethodList.any { it.packageName == packageName }
+        enableStatus.text = if (enabled) "✓ 켜져 있어요" else "✗ 아직 꺼져 있어요"
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        micStatus.text = if (mic) "✓ 허용됨" else "✗ 아직 허용 안 됨"
+        refreshAiStatus()
+    }
+
+    private fun refreshAiStatus() {
+        aiStatus.text = if (settings.aiReady()) "✓ 사용 중: ${settings.provider.label} · ${settings.model()}"
+        else "✗ 아직 연결 안 됨 (오타 검색은 AI 없이도 돼요)"
+    }
+
+    private fun loadFields() {
+        keyEdit.setText(settings.apiKey(selected))
+        keyEdit.hint = selected.keyHint
+        modelEdit.setText(if (settings.model(selected) == selected.defaultModel) "" else settings.model(selected))
+        modelEdit.hint = selected.defaultModel.ifBlank { "모델 이름 (필수)" }
+        val custom = selected == Provider.CUSTOM
+        baseEdit.visibility = if (custom) View.VISIBLE else View.GONE
+        baseLabel.visibility = baseEdit.visibility
+        baseEdit.setText(settings.customBaseUrl)
+    }
+
+    private fun saveFields() {
+        if (!::keyEdit.isInitialized) return
+        settings.setApiKey(selected, keyEdit.text.toString())
+        settings.setModel(selected, modelEdit.text.toString())
+        if (selected == Provider.CUSTOM) settings.customBaseUrl = baseEdit.text.toString()
+    }
+
+    private fun testAi() {
+        saveFields()
+        settings.provider = selected
+        aiStatus.text = "테스트 중…"
+        val en = Languages.byCode("en")!!
+        io.execute {
+            val msg = try {
+                "✓ 성공: " + AiClient.complete(settings, Languages.translatePrompt(en), Languages.wrap("안녕"))
+            } catch (e: Exception) {
+                "✗ 실패: ${e.message}"
+            }
+            main.post { aiStatus.text = msg }
+        }
+    }
+
+    private fun requestMic() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        } else {
+            Toast.makeText(this, "이미 허용돼 있어요", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        refreshStatus()
+    }
+
+    private fun text(s: String, size: Float, bold: Boolean = false, color: Int = Ui.TEXT) = TextView(this).apply {
+        text = s
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        setTextColor(color)
+        if (bold) setTypeface(null, Typeface.BOLD)
+        setPadding(0, dp(4f), 0, dp(4f))
+    }
+
+    private fun section(s: String) = text(s, 18f, bold = true).apply { setPadding(0, dp(24f), 0, dp(6f)) }
+
+    private fun button(s: String, onClick: () -> Unit) = Button(this).apply {
+        text = s
+        isAllCaps = false
+        setOnClickListener { onClick() }
+    }
+
+    private fun edit(hint: String, password: Boolean = false) = EditText(this).apply {
+        this.hint = hint
+        isSingleLine = true
+        inputType = if (password) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+    }
+
+    companion object {
+        const val EXTRA_REQUEST_MIC = "request_mic"
+
+        private const val HELP = """• 천지인: ㅣ ㆍ ㅡ 로 모음을 만들어요 (ㅣㆍ=ㅏ, ㆍㅣ=ㅓ, ㆍㅡ=ㅗ, ㅡㆍ=ㅜ).
+• 같은 자음 키를 여러 번 누르면 ㄱ→ㅋ→ㄲ 로 바뀌어요.
+• 같은 자음을 연달아 쓰려면(ㄴ 다음 ㄴ) 중간에 스페이스를 한 번 눌러 분리하세요.
+• ✓ 오타 검색: 지금 입력창에 쓴 글을 검사해서, 누르면 바로 고쳐져요.
+• 🌐 번역: 나라를 고르면 입력창의 글이 그 나라 말로 바로 바뀌어요. '되돌리기'로 원래대로.
+• 받은 메시지 번역: 카톡 메시지를 길게 눌러 '공유' → '번역'을 고르세요.
+  또는 '복사'한 뒤, 입력창이 빈 상태에서 🌐 번역을 누르면 복사한 글을 번역해 보여 줘요.
+• 🎤: 말하면 글자로 입력돼요. 끝나면 자동으로 오타 검색을 해요."""
+    }
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 키보드 -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="4"
+        android:pathData="M30,38 L78,38 Q82,38 82,42 L82,70 Q82,74 78,74 L30,74 Q26,74 26,70 L26,42 Q26,38 30,38 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M34,45h6v6h-6z M45,45h6v6h-6z M56,45h6v6h-6z M67,45h6v6h-6z M40,64h28v4h-28z" />
+    <!-- 체크 -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFD36E" android:strokeWidth="5"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M44,56 L51,62 L66,48" />
+</vector>
