@@ -42,7 +42,7 @@ import java.util.concurrent.Executors
  */
 class TypoKeyboardService : InputMethodService() {
 
-    private enum class Mode { KO, EN, SYM }
+    private enum class Mode { KO, EN, SYM, NUM }
 
     private data class KeyDef(
         val label: String,
@@ -237,6 +237,7 @@ class TypoKeyboardService : InputMethodService() {
             Mode.KO -> koreanRows()
             Mode.EN -> englishRows()
             Mode.SYM -> symbolRows()
+            Mode.NUM -> numberRows()
         }
     }
 
@@ -287,6 +288,7 @@ class TypoKeyboardService : InputMethodService() {
     private fun spaceKey(weight: Float = 1f, label: String = "␣") = KeyDef(label, weight, fn = true, textSize = 18f) { onSpace() }
     private fun symKey() = KeyDef("!#1", fn = true, textSize = 16f) { toSymbols() }
     private fun langKey() = KeyDef("한/영", fn = true, textSize = 16f) { toggleLanguage() }
+    private fun numKey() = KeyDef("123", 0.5f, fn = true, textSize = 14f) { toNumbers() }
 
     private fun koreanRows() {
         fun v(c: Char) = KeyDef(c.toString(), textSize = 24f) { onVowel(c) }
@@ -294,7 +296,7 @@ class TypoKeyboardService : InputMethodService() {
         row(v(CheonjiinComposer.I), v(CheonjiinComposer.DOT), v(CheonjiinComposer.EU), backspaceKey())
         row(c(0), c(1), c(2), spaceKey())
         row(c(3), c(4), c(5), KeyDef(".,?!", fn = true, textSize = 17f) { onPunct() })
-        row(symKey(), c(6), langKey(), enterKey())
+        row(symKey(), c(6), langKey().copy(weight = 0.5f, textSize = 13f), numKey(), enterKey())
     }
 
     private fun englishRows() {
@@ -311,6 +313,20 @@ class TypoKeyboardService : InputMethodService() {
         )
         row(symKey().copy(weight = 1.3f), langKey().copy(weight = 1.3f), spaceKey(4f, "space"),
             KeyDef(".", textSize = 20f) { onText(".") }, enterKey(1.4f))
+    }
+
+    /** 숫자 패드: 천지인 자판과 같은 4×4 크기 */
+    private fun numberRows() {
+        fun n(t: String) = KeyDef(t, textSize = 24f) { onText(t) }
+        row(n("1"), n("2"), n("3"), backspaceKey())
+        row(n("4"), n("5"), n("6"), spaceKey())
+        row(n("7"), n("8"), n("9"), KeyDef(",", fn = true, textSize = 20f) { onText(",") })
+        row(
+            KeyDef(if (textMode == Mode.KO) "가" else "ABC", fn = true, textSize = 17f) { mode = textMode; renderKeys() },
+            n("0"),
+            KeyDef(".", fn = true, textSize = 20f) { onText(".") },
+            enterKey(),
+        )
     }
 
     private fun symbolRows() {
@@ -334,7 +350,7 @@ class TypoKeyboardService : InputMethodService() {
         composer.clear()
         punctIdx = -1
         val cls = (info?.inputType ?: 0) and EditorInfo.TYPE_MASK_CLASS
-        mode = if (cls == EditorInfo.TYPE_CLASS_NUMBER || cls == EditorInfo.TYPE_CLASS_PHONE) Mode.SYM else textMode
+        mode = if (cls == EditorInfo.TYPE_CLASS_NUMBER || cls == EditorInfo.TYPE_CLASS_PHONE) Mode.NUM else textMode
         renderKeys()
         if (root != null) {
             clearStrip()
@@ -464,6 +480,12 @@ class TypoKeyboardService : InputMethodService() {
         textMode = if (textMode == Mode.KO) Mode.EN else Mode.KO
         mode = textMode
         shift = false
+        renderKeys()
+    }
+
+    private fun toNumbers() {
+        commitAll()
+        mode = Mode.NUM
         renderKeys()
     }
 
