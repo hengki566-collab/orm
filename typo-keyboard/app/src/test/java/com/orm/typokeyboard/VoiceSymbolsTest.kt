@@ -33,4 +33,12 @@ class VoiceSymbolsTest {
         assertEquals("하트모양 쿠키", v("하트모양 쿠키"))
         assertEquals("안녕하세요", v("안녕하세요"))
     }
+
+    @Test fun endCommand() {
+        assertEquals("오늘 늦어요", VoiceSymbols.stripEndCommand("오늘 늦어요 끝"))
+        assertEquals("", VoiceSymbols.stripEndCommand("끝"))
+        assertEquals("알겠어요", VoiceSymbols.stripEndCommand("알겠어요 끝."))
+        assertEquals(null, VoiceSymbols.stripEndCommand("이제 다 끝났어"))
+        assertEquals(null, VoiceSymbols.stripEndCommand("끝까지 해 볼게"))
+    }
 }

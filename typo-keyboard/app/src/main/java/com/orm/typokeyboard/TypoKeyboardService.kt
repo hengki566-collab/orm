@@ -1021,12 +1021,17 @@ class TypoKeyboardService : InputMethodService() {
             override fun onPartialResults(partialResults: Bundle?) {
                 if (!live()) return
                 val t = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!t.isNullOrBlank()) ic()?.setComposingText(voiceText(t), 1)
+                if (t.isNullOrBlank()) return
+                // "끝"이 들리면 4초 침묵을 기다리지 않고 바로 마무리하게 한다.
+                // 최종 결과(onResults)에서 다시 확인하므로 "끝까지"처럼 이어지면 그대로 쓴다.
+                if (VoiceSymbols.stripEndCommand(t) != null) recognizer?.stopListening()
+                ic()?.setComposingText(voiceText(t), 1)
             }
 
             override fun onResults(results: Bundle?) {
                 if (!live()) return
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!t.isNullOrBlank() && finishOnEndWord(t)) return
                 if (!t.isNullOrBlank()) ic()?.commitText(voiceText(t), 1) else ic()?.finishComposingText()
                 restartFailures = 0
                 // 말이 잠깐 끊겨 인식이 끝나도 정지 전까지는 바로 이어 듣기
@@ -1084,6 +1089,14 @@ class TypoKeyboardService : InputMethodService() {
         val t = VoiceSymbols.apply(heard)
         val attach = t.isNotEmpty() && t[0] in "~!?.,\n"
         return if (attach) t else segPrefix + t
+    }
+
+    /** 말끝에 "끝"이라고 하면: "끝"은 빼고 들은 글을 넣은 뒤 정지 버튼을 누른 것처럼 끝낸다 */
+    private fun finishOnEndWord(heard: String): Boolean {
+        val rest = VoiceSymbols.stripEndCommand(heard) ?: return false
+        if (rest.isBlank()) ic()?.setComposingText("", 1) else ic()?.setComposingText(voiceText(rest), 1)
+        userStopVoice()
+        return true
     }
 
     /** 사용자가 ■ 정지를 눌렀을 때: 들은 데까지 입력창에 남기고 마이크를 완전히 끈다 */

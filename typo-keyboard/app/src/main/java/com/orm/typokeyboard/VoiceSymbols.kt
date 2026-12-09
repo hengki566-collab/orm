@@ -37,6 +37,17 @@ object VoiceSymbols {
             Regex("(?<![가-힣])$spaced(?![가-힣])") to symbol
         }
 
+    private val END_COMMAND = Regex("""(^|\s)끝[.!。]?\s*$""")
+
+    /**
+     * 말끝에 따로 떨어진 "끝"이 있으면 녹음을 끝내라는 뜻.
+     * "끝"을 뺀 나머지 글을 돌려주고, 없으면 null. ("끝났어"처럼 붙은 말은 그대로)
+     */
+    fun stripEndCommand(heard: String): String? {
+        val m = END_COMMAND.find(heard) ?: return null
+        return heard.substring(0, m.range.first).trimEnd()
+    }
+
     fun apply(text: String): String {
         var s = text
         for ((re, symbol) in rules) {
