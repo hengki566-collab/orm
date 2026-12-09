@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(col) })
 
         col.addView(text("오타검색 키보드", 24f, bold = true, color = Ui.BRAND_TEXT))
-        col.addView(text("천지인 자판 · 클로드 편집 · AI 번역 · 음성 입력 · 크게 보기", 14f, color = Ui.SUB))
+        col.addView(text("천지인 자판 · 오타 검색 · 음성 입력 · 크게 보기 · AI 편집/번역", 14f, color = Ui.SUB))
 
         // 1. 키보드 켜기
         col.addView(section("1. 키보드 켜기"))
@@ -245,6 +245,7 @@ class MainActivity : Activity() {
         private const val HELP = """• 천지인: ㅣ ㆍ ㅡ 로 모음을 만들어요 (ㅣㆍ=ㅏ, ㆍㅣ=ㅓ, ㆍㅡ=ㅗ, ㅡㆍ=ㅜ).
 • 같은 자음 키를 여러 번 누르면 ㄱ→ㅋ→ㄲ 로 바뀌어요.
 • 같은 자음을 연달아 쓰려면(ㄴ 다음 ㄴ) 중간에 스페이스를 한 번 눌러 분리하세요.
+• ✓ 오타 검색: 입력창에 쓴 글을 인터넷·AI 없이 검사해요. '할께 → 할게' 같은 칩을 누르면 그 부분만, '모두 고치기'는 전부 고쳐요.
 • ✨ 클로드 편집: 입력창에 쓴 글을 AI가 오타까지 고쳐 깔끔하게 다시 정리해서 바로 바꿔 줘요.
   그다음 '공손하게 / 짧게 / 친근하게'를 누르면 그 말투로 다시 고쳐 주고, '되돌리기'로 원래 글로 돌아가요.
   (다른 AI를 연결하면 버튼 이름이 'AI 편집'으로 바뀌어요)

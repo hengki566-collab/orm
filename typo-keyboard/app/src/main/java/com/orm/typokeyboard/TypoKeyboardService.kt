@@ -187,9 +187,10 @@ class TypoKeyboardService : InputMethodService() {
         }
         micBtn = buildMicButton()
         bar.addView(micBtn, LinearLayout.LayoutParams(-2, dp(38f)).apply { setMargins(dp(3f), 0, dp(3f), 0) })
-        bar.addView(Ui.chip(this, "🌐 번역") { showLanguagePicker() }.small(), barLp(1f))
-        editBtn = Ui.chip(this, editLabel(), accent = true) { aiEdit(EditStyle.TIDY, null, null) }.small()
-        bar.addView(editBtn, barLp(1.4f))
+        bar.addView(Ui.chip(this, "✓ 오타 검색", accent = true) { runCheck() }.small(), barLp(1.15f))
+        bar.addView(Ui.chip(this, "🌐 번역") { showLanguagePicker() }.small(), barLp(0.9f))
+        editBtn = Ui.chip(this, editLabel()) { aiEdit(EditStyle.TIDY, null, null) }.small()
+        bar.addView(editBtn, barLp(1.25f))
         bigBtn = iconButton(R.drawable.ic_expand, "크게 보기") { toggleBig() }
         bigIcon = bigBtn.getChildAt(0) as ImageView
         bar.addView(bigBtn, LinearLayout.LayoutParams(-2, dp(38f)).apply { setMargins(dp(3f), 0, dp(3f), 0) })
@@ -222,6 +223,8 @@ class TypoKeyboardService : InputMethodService() {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         setPadding(dp(4f), 0, dp(4f), 0)
         maxLines = 1
+        // 버튼 폭이 좁으면 글자를 9sp까지 자동으로 줄인다
+        setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, TypedValue.COMPLEX_UNIT_SP)
     }
 
     /** 고른 AI가 Claude면 '클로드 편집', 다른 AI면 'AI 편집' */
@@ -628,6 +631,85 @@ class TypoKeyboardService : InputMethodService() {
         if (f.offset < 0) return
         commitAll()
         ic()?.setSelection(f.offset + f.text.length, f.offset + f.text.length)
+    }
+
+    // ───────────────────────── 오타 검색 (인터넷·AI 없이) ─────────────────────────
+
+    private fun runCheck() {
+        if (isBlockedField()) return
+        commitAll()
+        hidePanel()
+        val f = readField() ?: return
+        if (f.text.isBlank()) {
+            showMsg("검사할 글이 없어요")
+            return
+        }
+        showIssues(TypoChecker.check(f.text))
+    }
+
+    private fun showIssues(issues: List<TypoChecker.Issue>, fixedCount: Int = 0) {
+        val views = mutableListOf<View>()
+        if (issues.isEmpty()) {
+            views += label(if (fixedCount > 0) "✓ ${fixedCount}곳을 고쳤어요" else "✓ 오타를 찾지 못했어요")
+        } else {
+            if (issues.size > 1) views += Ui.chip(this, "모두 고치기 (${issues.size})", accent = true) { fixAll() }
+            for (i in issues) views += issueChip(i)
+        }
+        views += closeChip()
+        setStrip(views)
+    }
+
+    private fun visible(s: String) = if (s.isBlank()) "␣".repeat(s.length.coerceAtLeast(1)) else s
+
+    /** "할께 → 할게" + 작은 글씨 이유. 누르면 그 부분만 고친다 */
+    private fun issueChip(i: TypoChecker.Issue): View {
+        val head = "${visible(i.original)} → ${visible(i.replacement)}"
+        val sp = SpannableString("$head\n${i.reason}")
+        sp.setSpan(RelativeSizeSpan(0.72f), head.length + 1, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sp.setSpan(ForegroundColorSpan(Ui.SUB), head.length + 1, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return Ui.chip(this, "") { fixOne(i) }.apply {
+            text = sp
+            setPadding(dp(10f), dp(2f), dp(10f), dp(2f))
+            maxLines = 2
+        }
+    }
+
+    private fun fixOne(issue: TypoChecker.Issue) {
+        val f = readField() ?: return
+        val match = TypoChecker.check(f.text).firstOrNull {
+            it.start == issue.start && it.original == issue.original && it.replacement == issue.replacement
+        }
+        if (match == null) {
+            runCheck()
+            return
+        }
+        replaceField(f, TypoChecker.apply(f.text, listOf(match)), mapCursor(f.cursor, listOf(match)))
+        main.postDelayed({ recheck(0) }, 200)
+    }
+
+    private fun fixAll() {
+        val f = readField() ?: return
+        val issues = TypoChecker.check(f.text)
+        if (issues.isEmpty()) {
+            showIssues(issues)
+            return
+        }
+        replaceField(f, TypoChecker.apply(f.text, issues), mapCursor(f.cursor, issues))
+        main.postDelayed({ recheck(issues.size) }, 200)
+    }
+
+    private fun recheck(fixedCount: Int) {
+        val f = readField() ?: return
+        showIssues(TypoChecker.check(f.text), fixedCount)
+    }
+
+    private fun mapCursor(cursor: Int, applied: List<TypoChecker.Issue>): Int {
+        var delta = 0
+        for (i in applied.sortedBy { it.start }) {
+            if (i.end <= cursor) delta += i.replacement.length - (i.end - i.start)
+            else if (i.start < cursor) return i.start + delta + i.replacement.length
+        }
+        return cursor + delta
     }
 
     private fun undo(current: String, original: String) {
