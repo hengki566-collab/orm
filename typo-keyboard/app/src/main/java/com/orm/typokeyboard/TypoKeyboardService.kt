@@ -299,9 +299,9 @@ class TypoKeyboardService : InputMethodService() {
         fun v(c: Char) = KeyDef(c.toString(), textSize = 24f) { onVowel(c) }
         fun c(i: Int) = KeyDef(CheonjiinComposer.KEY_LABELS[i], textSize = 21f) { onConsonant(i) }
         row(v(CheonjiinComposer.I), v(CheonjiinComposer.DOT), v(CheonjiinComposer.EU), backspaceKey())
-        row(c(0), c(1), c(2), spaceKey())
+        row(c(0), c(1), c(2), langKey())
         row(c(3), c(4), c(5), KeyDef(".,?!", fn = true, textSize = 17f) { onPunct() })
-        row(symKey(), c(6), langKey().copy(weight = 0.5f, textSize = 13f), numKey(), enterKey())
+        row(symKey(), c(6), spaceKey(0.5f), numKey(), enterKey())
     }
 
     /** 두벌식(쿼티) 한글 자판 */
