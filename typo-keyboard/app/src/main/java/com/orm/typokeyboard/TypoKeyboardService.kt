@@ -1006,9 +1006,9 @@ class TypoKeyboardService : InputMethodService() {
         val before = ic()?.getTextBeforeCursor(1, 0)?.toString().orEmpty()
         segPrefix = if (before.isNotEmpty() && !before[0].isWhitespace()) " " else ""
 
-        recognizer?.destroy()
-        val r = SpeechRecognizer.createSpeechRecognizer(this)
-        recognizer = r
+        // 인식기는 한 번 만들어 계속 쓴다. 구간마다 지우고 새로 만들면
+        // 휴대폰의 음성 인식 서비스 연결이 끊겨 오류 11이 날 수 있다.
+        val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { recognizer = it }
         r.setRecognitionListener(object : RecognitionListener {
             private fun live() = listening && gen == voiceGen
             override fun onReadyForSpeech(params: Bundle?) {}
@@ -1049,6 +1049,19 @@ class TypoKeyboardService : InputMethodService() {
                             main.postDelayed({ startSegment(gen) }, if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 600 else 200)
                         }
                     }
+                    ERR_SERVER_DISCONNECTED, ERR_TOO_MANY_REQUESTS, SpeechRecognizer.ERROR_SERVER -> {
+                        // 음성 인식 서비스 연결이 끊김: 인식기를 새로 만들어 다시 연결한다
+                        restartFailures++
+                        recognizer?.destroy()
+                        recognizer = null
+                        if (restartFailures > 8) {
+                            failVoice("휴대폰 음성 인식 서비스가 계속 끊겨요. 잠시 뒤 다시 눌러 주세요")
+                        } else {
+                            main.postDelayed({ startSegment(gen) }, 800L * restartFailures)
+                        }
+                    }
+                    ERR_LANGUAGE_NOT_SUPPORTED, ERR_LANGUAGE_UNAVAILABLE ->
+                        failVoice("이 휴대폰의 음성 인식이 이 언어를 지원하지 않아요 (Google 음성 인식에서 언어를 받아 주세요)")
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> failVoice("마이크 권한이 필요해요")
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> failVoice("인터넷 연결을 확인해 주세요")
                     else -> failVoice("음성 인식 오류 ($error)")
@@ -1106,6 +1119,11 @@ class TypoKeyboardService : InputMethodService() {
     }
 
     companion object {
+        // 음성 인식 오류 번호 (안드로이드 12 이상에서 추가된 것, 옛 기기에서도 쓰려고 숫자로 둔다)
+        private const val ERR_TOO_MANY_REQUESTS = 10
+        private const val ERR_SERVER_DISCONNECTED = 11
+        private const val ERR_LANGUAGE_NOT_SUPPORTED = 12
+        private const val ERR_LANGUAGE_UNAVAILABLE = 13
         private const val PUNCT = ".,?!"
         private const val CURSOR = "▏"
     }
