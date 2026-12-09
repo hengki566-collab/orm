@@ -10,13 +10,15 @@ import android.widget.TextView
 
 object Ui {
     const val BRAND = 0xFF7A2F36.toInt()      // 팥색 (ORM 대표색)
-    const val BRAND_LIGHT = 0xFFF3E6E8.toInt()
-    const val BG = 0xFFE9EBEE.toInt()
-    const val KEY = Color.WHITE
-    const val KEY_PRESSED = 0xFFC9CDD3.toInt()
-    const val KEY_FN = 0xFFD5D9DF.toInt()
-    const val TEXT = 0xFF1C1C1E.toInt()
-    const val SUB = 0xFF6B6F76.toInt()
+    const val BRAND_TEXT = 0xFFE58C95.toInt() // 어두운 바탕 위 글자용 밝은 팥색
+    // ── 다크(검은색) 테마 ──
+    const val BG = 0xFF0E0E10.toInt()
+    const val KEY = 0xFF2C2C2F.toInt()
+    const val KEY_PRESSED = 0xFF4A4A4F.toInt()
+    const val KEY_FN = 0xFF1E1E21.toInt()
+    const val TEXT = 0xFFF2F2F5.toInt()
+    const val SUB = 0xFF9C9CA4.toInt()
+    const val STROKE = 0xFF3C3C40.toInt()
 
     fun dp(ctx: Context, v: Float): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics).toInt()
@@ -43,7 +45,7 @@ object Ui {
             setPadding(h, v, h, v)
             background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), rounded(ctx, if (accent) 0xFF5C2228.toInt() else KEY_PRESSED, 16f))
-                addState(intArrayOf(), rounded(ctx, if (accent) BRAND else KEY, 16f, if (accent) null else 0xFFD0D3D8.toInt()))
+                addState(intArrayOf(), rounded(ctx, if (accent) BRAND else KEY, 16f, if (accent) null else STROKE))
             }
             isClickable = true
             setOnClickListener { onClick() }

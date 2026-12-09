@@ -60,7 +60,7 @@ class TranslateActivity : Activity() {
             text = "번역"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Ui.BRAND)
+            setTextColor(Ui.BRAND_TEXT)
         })
         col.addView(TextView(this).apply {
             text = source

@@ -27,7 +27,11 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -71,7 +75,11 @@ class TypoKeyboardService : InputMethodService() {
     private lateinit var panelButtons: LinearLayout
     private lateinit var strip: LinearLayout
     private lateinit var stripScroll: HorizontalScrollView
-    private lateinit var micBtn: TextView
+    private lateinit var micBtn: FrameLayout
+    private lateinit var micIcon: ImageView
+    private lateinit var micLabel: TextView
+    private lateinit var recDot: View
+    private var recBlink: ObjectAnimator? = null
     private lateinit var editBtn: TextView
     private lateinit var bigBox: LinearLayout
     private lateinit var bigScroll: ScrollView
@@ -84,7 +92,13 @@ class TypoKeyboardService : InputMethodService() {
     private lateinit var keys: LinearLayout
 
     private var recognizer: SpeechRecognizer? = null
+    /** 사용자가 정지를 누르기 전까지 true (말이 끊겨도 계속 받아 적음) */
     private var listening = false
+    /** 정지 후 늦게 도착하는 콜백을 무시하기 위한 세대 번호 */
+    private var voiceGen = 0
+    /** 이번 문장 앞에 붙일 띄어쓰기 (" " 또는 "") */
+    private var segPrefix = ""
+    private var restartFailures = 0
 
     private fun dp(v: Float) = Ui.dp(this, v)
     private fun ic() = currentInputConnection
@@ -170,8 +184,8 @@ class TypoKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        micBtn = Ui.chip(this, "🎤") { toggleVoice() }
-        bar.addView(micBtn, barLp(0f))
+        micBtn = buildMicButton()
+        bar.addView(micBtn, LinearLayout.LayoutParams(-2, dp(38f)).apply { setMargins(dp(3f), 0, dp(3f), 0) })
         bar.addView(Ui.chip(this, "🌐 번역") { showLanguagePicker() }.small(), barLp(1f))
         editBtn = Ui.chip(this, editLabel(), accent = true) { aiEdit(EditStyle.TIDY, null, null) }.small()
         bar.addView(editBtn, barLp(1.4f))
@@ -323,6 +337,12 @@ class TypoKeyboardService : InputMethodService() {
             editBtn.text = editLabel()
             refreshBig()
         }
+    }
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        // 키보드가 내려가면 마이크도 완전히 끈다
+        stopVoice()
     }
 
     override fun onFinishInput() {
@@ -575,7 +595,7 @@ class TypoKeyboardService : InputMethodService() {
         val c = f.cursor.coerceIn(0, f.text.length)
         val sb = android.text.SpannableStringBuilder(f.text)
         sb.insert(c, CURSOR)
-        sb.setSpan(ForegroundColorSpan(Ui.BRAND), c, c + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(ForegroundColorSpan(Ui.BRAND_TEXT), c, c + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.setSpan(android.text.style.StyleSpan(Typeface.BOLD), c, c + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         bigText.text = sb
         bigText.post {
@@ -755,9 +775,83 @@ class TypoKeyboardService : InputMethodService() {
 
     // ───────────────────────── 음성 입력 ─────────────────────────
 
+    /** 마이크 버튼: 선 모양 마이크 아이콘 + (녹음 중) 정지 아이콘과 깜빡이는 빨간 점 */
+    private fun buildMicButton(): FrameLayout {
+        val btn = FrameLayout(this).apply {
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), Ui.rounded(this@TypoKeyboardService, Ui.KEY_PRESSED, 16f))
+                addState(intArrayOf(), Ui.rounded(this@TypoKeyboardService, Ui.KEY, 16f, Ui.STROKE))
+            }
+            minimumWidth = dp(46f)
+            setPadding(dp(11f), 0, dp(11f), 0)
+            isClickable = true
+            contentDescription = "음성 입력"
+            setOnClickListener { toggleVoice() }
+        }
+        micIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_mic)
+            setColorFilter(Ui.TEXT)
+        }
+        btn.addView(micIcon, FrameLayout.LayoutParams(dp(24f), dp(24f), Gravity.CENTER))
+        micLabel = TextView(this).apply {
+            text = "녹음 종료"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Ui.TEXT)
+            visibility = View.GONE
+        }
+        btn.addView(micLabel, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        recDot = View(this).apply {
+            setBackgroundResource(R.drawable.rec_dot)
+            visibility = View.GONE
+        }
+        btn.addView(recDot, FrameLayout.LayoutParams(dp(8f), dp(8f), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(5f), -dp(5f), 0)
+        })
+        return btn
+    }
+
+    private fun showMicState(recording: Boolean) {
+        if (root == null) return
+        micLabel.visibility = View.GONE
+        micIcon.visibility = View.VISIBLE
+        recBlink?.cancel()
+        recBlink = null
+        if (recording) {
+            micIcon.setImageResource(R.drawable.ic_stop)
+            micBtn.contentDescription = "녹음 정지"
+            recDot.alpha = 1f
+            recDot.visibility = View.VISIBLE
+            recBlink = ObjectAnimator.ofFloat(recDot, View.ALPHA, 1f, 0.15f).apply {
+                duration = 600
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                start()
+            }
+        } else {
+            micIcon.setImageResource(R.drawable.ic_mic)
+            micBtn.contentDescription = "음성 입력"
+            recDot.visibility = View.GONE
+        }
+    }
+
+    /** 정지 직후 "녹음 종료"를 잠깐 보여 주고 마이크 아이콘으로 되돌린다 */
+    private fun showStoppedLabel() {
+        if (root == null) return
+        showMicState(false)
+        micIcon.visibility = View.GONE
+        micLabel.visibility = View.VISIBLE
+        val gen = voiceGen
+        main.postDelayed({
+            if (!listening && gen == voiceGen && root != null) {
+                micLabel.visibility = View.GONE
+                micIcon.visibility = View.VISIBLE
+            }
+        }, 1500)
+    }
+
     private fun toggleVoice() {
         if (listening) {
-            recognizer?.stopListening()
+            userStopVoice()
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -773,63 +867,111 @@ class TypoKeyboardService : InputMethodService() {
         }
         commitAll()
         hidePanel()
+        listening = true
+        voiceGen++
+        restartFailures = 0
+        showMicState(true)
+        showMsg("🔴 듣고 있어요 · 다 말하면 ■ 정지를 누르세요")
+        startSegment(voiceGen)
+    }
+
+    /** 한 번의 인식 구간을 시작한다. 구간이 끝나면 정지 전까지 다시 이 함수로 이어 듣는다. */
+    private fun startSegment(gen: Int) {
+        if (!listening || gen != voiceGen) return
+        // 앞 글자와 붙지 않게 필요하면 띄어쓰기를 넣는다 (앞 내용은 지우지 않음)
+        val before = ic()?.getTextBeforeCursor(1, 0)?.toString().orEmpty()
+        segPrefix = if (before.isNotEmpty() && !before[0].isWhitespace()) " " else ""
+
+        recognizer?.destroy()
         val r = SpeechRecognizer.createSpeechRecognizer(this)
         recognizer = r
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) = showMsg("🎙 듣고 있어요… 말씀하세요")
+            private fun live() = listening && gen == voiceGen
+            override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() = showMsg("알아듣는 중…")
+            override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
 
             override fun onPartialResults(partialResults: Bundle?) {
+                if (!live()) return
                 val t = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!t.isNullOrEmpty()) ic()?.setComposingText(t, 1)
+                if (!t.isNullOrBlank()) ic()?.setComposingText(segPrefix + t, 1)
             }
 
             override fun onResults(results: Bundle?) {
+                if (!live()) return
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!t.isNullOrEmpty()) ic()?.commitText(t, 1) else ic()?.finishComposingText()
-                stopVoice()
-                clearStrip()
+                if (!t.isNullOrBlank()) ic()?.commitText(segPrefix + t, 1) else ic()?.finishComposingText()
+                restartFailures = 0
+                // 말이 잠깐 끊겨 인식이 끝나도 정지 전까지는 바로 이어 듣기
+                main.postDelayed({ startSegment(gen) }, 150)
             }
 
             override fun onError(error: Int) {
+                if (!live()) return
                 ic()?.finishComposingText()
-                stopVoice()
-                showMsg(when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH -> "잘 못 알아들었어요. 다시 말씀해 주세요"
-                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "말소리가 들리지 않아 멈췄어요"
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "마이크 권한이 필요해요"
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "인터넷 연결을 확인해 주세요"
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "음성 인식이 바빠요. 잠시 후 다시 눌러 주세요"
-                    else -> "음성 인식 오류 ($error)"
-                })
+                when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH,
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+                    SpeechRecognizer.ERROR_CLIENT -> {
+                        // 조용해서 끝난 것 등: 정지 전까지 계속 다시 듣는다
+                        restartFailures++
+                        if (restartFailures > 30) {
+                            failVoice("음성 인식이 계속 끊겨서 멈췄어요. 다시 눌러 주세요")
+                        } else {
+                            main.postDelayed({ startSegment(gen) }, if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 600 else 200)
+                        }
+                    }
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> failVoice("마이크 권한이 필요해요")
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> failVoice("인터넷 연결을 확인해 주세요")
+                    else -> failVoice("음성 인식 오류 ($error)")
+                }
             }
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (textMode == Mode.EN) "en-US" else "ko-KR")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            // 지원하는 기기에서는 말이 멈춰도 조금 더 기다린다
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
         }
-        listening = true
-        micBtn.text = "⏹"
-        micBtn.setTypeface(null, Typeface.BOLD)
         r.startListening(intent)
     }
 
+    /** 사용자가 ■ 정지를 눌렀을 때: 들은 데까지 입력창에 남기고 마이크를 완전히 끈다 */
+    private fun userStopVoice() {
+        ic()?.finishComposingText()
+        releaseRecognizer()
+        clearStrip()
+        showStoppedLabel()
+    }
+
+    private fun failVoice(message: String) {
+        releaseRecognizer()
+        showMicState(false)
+        showMsg(message)
+    }
+
+    /** 키보드가 닫힐 때 등: 조용히 완전히 끈다 */
     private fun stopVoice() {
+        val wasListening = listening
+        releaseRecognizer()
+        if (wasListening) ic()?.finishComposingText()
+        showMicState(false)
+    }
+
+    private fun releaseRecognizer() {
         listening = false
+        voiceGen++
         recognizer?.let {
             it.cancel()
             it.destroy()
         }
         recognizer = null
-        if (root != null) {
-            micBtn.text = "🎤"
-            micBtn.setTypeface(null, Typeface.NORMAL)
-        }
     }
 
     companion object {

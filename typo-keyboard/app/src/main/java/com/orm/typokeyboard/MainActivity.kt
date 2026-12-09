@@ -50,9 +50,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20f), dp(24f), dp(20f), dp(40f))
         }
-        setContentView(ScrollView(this).apply { addView(col) })
+        setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(col) })
 
-        col.addView(text("오타검색 키보드", 24f, bold = true, color = Ui.BRAND))
+        col.addView(text("오타검색 키보드", 24f, bold = true, color = Ui.BRAND_TEXT))
         col.addView(text("천지인 자판 · 클로드 편집 · AI 번역 · 음성 입력 · 크게 보기", 14f, color = Ui.SUB))
 
         // 1. 키보드 켜기
@@ -79,7 +79,7 @@ class MainActivity : Activity() {
                 "사용료는 키 주인의 계정에서 나가고, 키는 이 휴대폰 안에만 저장돼요.", 13f, color = Ui.SUB))
         col.addView(text(
             "※ ChatGPT Plus, Claude Pro 같은 월 구독은 다른 앱에서 쓸 수 없게 되어 있어요. " +
-                "각 회사 개발자 페이지에서 API 키를 따로 만들어야 하고, 쓴 만큼 요금이 나가요.", 13f, color = Ui.BRAND))
+                "각 회사 개발자 페이지에서 API 키를 따로 만들어야 하고, 쓴 만큼 요금이 나가요.", 13f, color = Ui.BRAND_TEXT))
         val group = RadioGroup(this)
         for (p in Provider.entries) {
             group.addView(RadioButton(this).apply {
