@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 키보드 사용 설명서</title>
+<style>
+@font-face { font-family: KR; font-weight: 400; src: url(fonts/package/files/noto-sans-kr-korean-400-normal.woff2); }
+@font-face { font-family: KR; font-weight: 700; src: url(fonts/package/files/noto-sans-kr-korean-700-normal.woff2); }
+@font-face { font-family: KR; font-weight: 900; src: url(fonts/package/files/noto-sans-kr-korean-900-normal.woff2); }
+@font-face { font-family: KRL; font-weight: 400; src: url(fonts/package/files/noto-sans-kr-latin-400-normal.woff2); }
+@font-face { font-family: KRL; font-weight: 700; src: url(fonts/package/files/noto-sans-kr-latin-700-normal.woff2); }
+@font-face { font-family: KRL; font-weight: 900; src: url(fonts/package/files/noto-sans-kr-latin-900-normal.woff2); }
+:root {
+  --bg: #0E0E10; --card: #18181B; --key: #2C2C2F; --fn: #1E1E21; --line: #34343A;
+  --text: #F2F2F5; --sub: #A3A3AC; --brand: #7A2F36; --brandText: #E58C95; --ok: #7FD1A0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { max-width: 540px; margin: 0 auto; background: var(--bg); color: var(--text);
+  font-family: KRL, KR, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Color Emoji", sans-serif; font-size: 14px; line-height: 1.55; padding: 28px 22px 30px; }
+h1 { font-size: 27px; font-weight: 900; letter-spacing: -0.5px; }
+.lead { color: var(--sub); margin-top: 4px; font-size: 13.5px; }
+.badge { display: inline-block; background: var(--brand); color: #fff; font-size: 11.5px; font-weight: 700;
+  border-radius: 20px; padding: 2px 10px; margin-bottom: 10px; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 16px 15px; margin-top: 14px; }
+h2 { font-size: 17px; font-weight: 900; display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+h2 .n { background: var(--brand); color: #fff; width: 24px; height: 24px; border-radius: 50%; font-size: 13px;
+  display: inline-flex; align-items: center; justify-content: center; flex: none; }
+p, li { font-size: 13.5px; }
+ol, ul { padding-left: 19px; }
+li { margin: 3px 0; }
+b { font-weight: 700; }
+.hl { color: var(--brandText); font-weight: 700; }
+.sub { color: var(--sub); font-size: 12.5px; }
+.note { margin-top: 9px; background: #23171A; border-left: 3px solid var(--brandText); padding: 7px 10px; border-radius: 6px;
+  font-size: 12.5px; color: #E8D3D6; }
+
+/* 버튼 줄 */
+.bar { display: flex; gap: 5px; background: var(--bg); padding: 7px; border-radius: 10px; margin: 4px 0 10px; }
+.bar div { background: var(--fn); border-radius: 8px; height: 38px; display: flex; align-items: center; justify-content: center;
+  font-size: 12.5px; font-weight: 700; white-space: nowrap; padding: 0 4px; }
+.bar .acc { background: var(--brand); color: #fff; }
+.legend { display: grid; grid-template-columns: 86px 1fr; gap: 5px 10px; font-size: 13px; }
+.legend .k { font-weight: 700; color: var(--brandText); }
+
+/* 자판 그림 */
+.kbs { display: flex; gap: 10px; }
+.kbwrap { flex: 1; }
+.kbtitle { font-weight: 700; font-size: 13px; margin-bottom: 5px; }
+.kb { background: var(--bg); border-radius: 10px; padding: 5px; display: grid; gap: 4px; }
+.kb div { background: var(--key); border-radius: 6px; height: 30px; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; }
+.kb .f { background: var(--fn); font-size: 11px; }
+.kb .hi { outline: 2px solid var(--brandText); }
+.cji { grid-template-columns: repeat(4, 1fr); }
+.num { grid-template-columns: repeat(4, 1fr); }
+.qw { grid-template-columns: repeat(20, 1fr); }
+.qw div { grid-column: span 2; font-size: 11.5px; height: 27px; }
+.qw .half { grid-column: span 1; background: transparent; }
+.qw .w3 { grid-column: span 3; }
+.qw .w6 { grid-column: span 6; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: transparent !important; padding: 0 !important; }
+.split span { background: var(--fn); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 10px; height: 30px; }
+.split .hi2 { outline: 2px solid var(--brandText); }
+
+/* 오타 검색 예시 */
+.field { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { background: var(--key); border-radius: 9px; padding: 5px 10px; font-size: 13px; font-weight: 700; line-height: 1.3; }
+.chip small { display: block; font-weight: 400; color: var(--sub); font-size: 10.5px; }
+.chip.acc { background: var(--brand); color: #fff; display: flex; align-items: center; }
+.arrow { text-align: center; color: var(--sub); font-size: 12px; margin: 6px 0; }
+
+/* 음성 */
+.voice { display: flex; gap: 12px; align-items: center; margin: 4px 0 10px; }
+.vbtn { width: 46px; height: 40px; background: var(--fn); border-radius: 9px; display: flex; align-items: center; justify-content: center; position: relative; flex: none; }
+.vbtn .dot { position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #E5352B; }
+.vtext { font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
+td:nth-child(2n) { text-align: center; font-size: 15px; width: 52px; color: var(--brandText); font-weight: 700; }
+.example { background: var(--bg); border-radius: 10px; padding: 9px 11px; margin-top: 9px; font-size: 13px; }
+.example .say { color: var(--sub); }
+.example .out { margin-top: 4px; white-space: pre-line; font-weight: 700; }
+
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+footer { text-align: center; color: var(--sub); font-size: 11.5px; margin-top: 16px; }
+
+details.ai { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; margin-top: 8px; overflow: hidden; }
+details.ai summary { list-style: none; cursor: pointer; padding: 12px 13px; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+details.ai summary::-webkit-details-marker { display: none; }
+details.ai .chev { margin-left: auto; width: 9px; height: 9px; border-right: 2px solid var(--sub); border-bottom: 2px solid var(--sub); transform: rotate(45deg); margin-right: 4px; margin-top: -4px; transition: transform .2s; flex: none; }
+details.ai[open] .chev { transform: rotate(-135deg); margin-top: 4px; }
+details.ai[open] summary { border-bottom: 1px solid var(--line); }
+.tag { background: #1F3A2B; color: var(--ok); font-size: 10.5px; border-radius: 10px; padding: 1px 7px; font-weight: 700; }
+.body { padding: 10px 13px 13px; }
+.intro { font-size: 13px; margin-bottom: 6px; }
+ol.steps { list-style: none; padding: 0; }
+ol.steps li { display: flex; gap: 8px; margin: 6px 0; font-size: 13px; }
+ol.steps .num { color: var(--brandText); font-weight: 900; flex: none; }
+.links { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.links a { display: block; background: var(--brand); color: #fff; text-decoration: none; border-radius: 9px; padding: 8px 11px; font-weight: 700; font-size: 13px; }
+.links a small { display: block; font-weight: 400; opacity: .8; font-size: 11px; }
+</style>
+</head>
+<body>
+
+<span class="badge">v1.0.13 · 안드로이드 전용</span>
+<h1>AI 키보드 사용 설명서</h1>
+<p class="lead">카톡·문자를 쓰면서 오타 검색, 음성 입력, 숫자 패드, AI 편집·번역까지 한 키보드에서.</p>
+
+<!-- 1 설치 -->
+<section>
+  <h2><span class="n">1</span>설치하고 켜기</h2>
+  <ol>
+    <li>받은 <b>APK 파일</b>을 열어 설치해요. ‘출처를 알 수 없는 앱’ 허용을 물으면 <b>허용</b>.</li>
+    <li><b>AI 키보드</b> 앱을 열고 <b>① 키보드 켜기</b> → <b>지금 쓰는 키보드 바꾸기</b>.</li>
+    <li><b>② 마이크 권한 허용</b> (음성 입력용).</li>
+    <li><b>한글 자판 고르기</b>에서 <span class="hl">천지인</span> 또는 <span class="hl">쿼티</span> 선택.</li>
+  </ol>
+  <div class="note">업데이트할 때는 지우지 말고 새 APK를 그대로 덮어 설치하세요. 설정이 그대로 남아요.</div>
+</section>
+
+<!-- 2 버튼 줄 -->
+<section>
+  <h2><span class="n">2</span>위쪽 버튼 줄</h2>
+  <div class="bar">
+    <div style="width:44px"><svg width="22" height="22" viewBox="0 0 24 24"><path fill="#F2F2F5" d="M12,14c1.66,0 2.99,-1.34 2.99,-3L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3zM10.8,4.9c0,-0.66 0.54,-1.2 1.2,-1.2 0.66,0 1.2,0.54 1.2,1.2l-0.01,6.2c0,0.66 -0.53,1.2 -1.19,1.2 -0.66,0 -1.2,-0.54 -1.2,-1.2L10.8,4.9zM17.3,11c0,3 -2.54,5.1 -5.3,5.1S6.7,14 6.7,11L5,11c0,3.41 2.72,6.23 6,6.72L11,21h2v-3.28c3.28,-0.48 6,-3.3 6,-6.72h-1.7z"/></svg></div>
+    <div class="acc" style="flex:1.15">✓ 오타 검색</div>
+    <div style="flex:0.9">🌐 번역</div>
+    <div style="flex:1.1">✨ AI 편집</div>
+    <div style="width:40px"><svg width="22" height="22" viewBox="0 0 24 24"><path fill="#F2F2F5" d="M21,11V3h-8l3.29,3.29l-10,10L3,13v8h8l-3.29,-3.29l10,-10L21,11z"/></svg></div>
+  </div>
+  <div class="legend">
+    <span class="k">🎤 마이크</span><span>말하면 글자로 입력 (5번)</span>
+    <span class="k">✓ 오타 검색</span><span>쓴 글의 맞춤법 실수 찾기 — 무료·인터넷 필요 없음</span>
+    <span class="k">🌐 번역</span><span>나라를 고르면 쓴 글이 그 나라 말로 바로 바뀜</span>
+    <span class="k">✨ AI 편집</span><span>AI가 글을 깔끔하게 다시 정리</span>
+    <span class="k">⤢ 크게 보기</span><span>쓰는 글 전체를 키보드 위에 크게 펼쳐 보기</span>
+  </div>
+</section>
+
+<!-- 3 자판 -->
+<section>
+  <h2><span class="n">3</span>한글 자판 · 숫자 패드</h2>
+  <div class="kbs">
+    <div class="kbwrap">
+      <div class="kbtitle">천지인</div>
+      <div class="kb cji">
+        <div>ㅣ</div><div>ㆍ</div><div>ㅡ</div><div class="f" style="font-size:17px">←</div>
+        <div>ㄱㅋ</div><div>ㄴㄹ</div><div>ㄷㅌ</div><div class="f">띄움</div>
+        <div>ㅂㅍ</div><div>ㅅㅎ</div><div>ㅈㅊ</div><div class="f">.,?!</div>
+        <div class="f">!#1</div><div>ㅇㅁ</div><div class="split"><span>한/영</span><span class="hi2">123</span></div><div class="f">엔터</div>
+      </div>
+    </div>
+    <div class="kbwrap">
+      <div class="kbtitle">123 숫자 패드</div>
+      <div class="kb num">
+        <div>1</div><div>2</div><div>3</div><div class="f" style="font-size:17px">←</div>
+        <div>4</div><div>5</div><div>6</div><div class="f">띄움</div>
+        <div>7</div><div>8</div><div>9</div><div class="f">,</div>
+        <div class="f hi">가</div><div>0</div><div class="f">.</div><div class="f">엔터</div>
+      </div>
+    </div>
+  </div>
+  <div class="kbtitle" style="margin-top:10px">쿼티 (두벌식)</div>
+  <div class="kb qw">
+    <div>ㅂ</div><div>ㅈ</div><div>ㄷ</div><div>ㄱ</div><div>ㅅ</div><div>ㅛ</div><div>ㅕ</div><div>ㅑ</div><div>ㅐ</div><div>ㅔ</div>
+    <div class="half"></div><div>ㅁ</div><div>ㄴ</div><div>ㅇ</div><div>ㄹ</div><div>ㅎ</div><div>ㅗ</div><div>ㅓ</div><div>ㅏ</div><div>ㅣ</div><div class="half"></div>
+    <div class="f w3">⇧</div><div>ㅋ</div><div>ㅌ</div><div>ㅊ</div><div>ㅍ</div><div>ㅠ</div><div>ㅜ</div><div>ㅡ</div><div class="f w3" style="font-size:17px">←</div>
+    <div class="f w3">!#1</div><div class="f">한/영</div><div class="f hi">123</div><div class="f w6">space</div><div class="f">.</div><div class="f w3">엔터</div>
+  </div>
+  <ul style="margin-top:9px">
+    <li><b>천지인</b>: ㅣㆍㅡ로 모음 만들기 (ㅣㆍ=ㅏ, ㆍㅡ=ㅗ). 같은 자음 키를 또 누르면 ㄱ→ㅋ→ㄲ. ㄴ 다음 또 ㄴ을 쓰려면 스페이스로 분리.</li>
+    <li><b>쿼티</b>: ⇧를 누르면 ㅃㅉㄸㄲㅆㅒㅖ (한 글자 뒤 자동으로 풀림).</li>
+    <li><span class="hl">123</span>을 누르면 숫자 패드, 왼쪽 아래 <span class="hl">가</span>로 돌아와요. 전화번호 칸에서는 처음부터 숫자 패드가 떠요.</li>
+  </ul>
+</section>
+
+<!-- 4 오타 검색 -->
+<section>
+  <h2><span class="n">4</span>✓ 오타 검색</h2>
+  <div class="field">내일 몇일에 볼께요? 금방 갈께</div>
+  <div class="chips">
+    <div class="chip">몇일 → 며칠<small>‘며칠’이 표준어예요</small></div>
+    <div class="chip">볼께요 → 볼게요<small>‘-ㄹ게’는 ‘께’가 아니라 ‘게’예요</small></div>
+    <div class="chip">갈께 → 갈게<small>‘-ㄹ게’는 ‘께’가 아니라 ‘게’예요</small></div>
+    <div class="chip acc">모두 고치기 (3)</div>
+  </div>
+  <p class="sub" style="margin-top:8px">칩 하나를 누르면 그 부분만, <b>모두 고치기</b>는 한 번에 전부 고쳐요. 흔한 맞춤법 실수 위주로 찾아요. 휴대폰 안에서 바로 검사해서 API 키가 필요 없어요.</p>
+</section>
+
+<!-- 5 음성 -->
+<section>
+  <h2><span class="n">5</span>🎤 음성 입력</h2>
+  <div class="voice">
+    <div class="vbtn"><svg width="22" height="22" viewBox="0 0 24 24"><path fill="#F2F2F5" d="M12,14c1.66,0 2.99,-1.34 2.99,-3L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3zM10.8,4.9c0,-0.66 0.54,-1.2 1.2,-1.2 0.66,0 1.2,0.54 1.2,1.2l-0.01,6.2c0,0.66 -0.53,1.2 -1.19,1.2 -0.66,0 -1.2,-0.54 -1.2,-1.2L10.8,4.9zM17.3,11c0,3 -2.54,5.1 -5.3,5.1S6.7,14 6.7,11L5,11c0,3.41 2.72,6.23 6,6.72L11,21h2v-3.28c3.28,-0.48 6,-3.3 6,-6.72h-1.7z"/></svg></div>
+    <span style="color:var(--sub)">→</span>
+    <div class="vbtn"><svg width="18" height="18" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5" fill="#F2F2F5"/></svg><span class="dot"></span></div>
+    <span style="color:var(--sub)">→</span>
+    <div class="vbtn" style="width:72px;font-size:11.5px;font-weight:700">녹음 종료</div>
+    <div class="vtext">누르면 녹음 시작 (빨간 점이 깜빡여요)<br>■ 정지를 누르면 마이크가 완전히 꺼져요</div>
+  </div>
+  <ul>
+    <li><b>이어서 받아쓰기</b>: 정지를 누르기 전까지 말을 멈춰도 계속 듣고, 앞 글에 이어 붙여요.</li>
+    <li>말끝에 <span class="hl">“끝”</span>이라고 하면 녹음이 끝나고 글이 바로 입력돼요. (“끝”은 써지지 않아요)</li>
+    <li>말로 기호·이모지 넣기:</li>
+  </ul>
+  <table>
+    <tr><td>물결</td><td>~</td><td>엔터 · 줄 바꿈</td><td style="font-size:12px">줄바꿈</td></tr>
+    <tr><td>느낌표 · 물음표</td><td>! ?</td><td>마침표 · 쉼표</td><td>. ,</td></tr>
+    <tr><td>웃음 표시 · 스마일</td><td>😊</td><td>크게 웃음 · 빵 터짐</td><td>😂</td></tr>
+    <tr><td>따봉 · 엄지척</td><td>👍</td><td>하트</td><td>❤️</td></tr>
+    <tr><td>우는 얼굴</td><td>😢</td><td>박수 표시</td><td>👏</td></tr>
+    <tr><td>윙크</td><td>😉</td><td></td><td></td></tr>
+  </table>
+  <div class="example">
+    <div class="say">🗣 “와우 물결 엔터 수고하셨습니다 따봉 끝”</div>
+    <div class="out">와우~
+수고하셨습니다 👍</div>
+  </div>
+</section>
+
+<!-- 6, 7 -->
+<section>
+  <h2><span class="n">6</span>⤢ 크게 보기</h2>
+  <p>카톡 입력창이 한두 줄만 보여 불편할 때 누르면, 쓰는 글 전체가 키보드 위에 크게 보여요. 글을 눌러 커서를 옮기고, <b>더 크게 / 작게</b>로 크기를 바꾸고, <b>닫기</b>로 원래대로.</p>
+</section>
+
+<section>
+  <h2><span class="n">7</span>✨ AI 편집 · 🌐 번역</h2>
+  <ul>
+    <li><b>AI 편집</b>: 쓴 글을 깔끔하게 정리. 이어서 <b>공손하게 / 짧게 / 친근하게</b>로 말투 바꾸기, <b>되돌리기</b>.</li>
+    <li><b>번역</b>: 🌐 → 나라 선택 → 쓴 글이 바로 번역돼요. 입력창이 비어 있으면 복사해 둔 글을 번역해요.</li>
+    <li><b>받은 메시지 번역</b>: 카톡 메시지를 길게 눌러 <b>공유 → 번역</b>.</li>
+  </ul>
+  <div class="note">AI 기능은 앱의 <b>③ AI 연결</b>에서 쓰는 AI(Claude · ChatGPT · Gemini 등)를 고르고 <b>본인 API 키</b>를 넣어야 동작해요. 요금은 키 주인 계정에서 나가요. 키 만드는 순서는 아래 <b>8. AI 연결 방법</b>을 보세요. ChatGPT Plus 같은 월 구독으로는 쓸 수 없어요.</div>
+</section>
+
+<!-- 8 AI 연결 -->
+<section id="ai">
+  <h2><span class="n">8</span>AI 연결 방법 <span class="sub" style="font-weight:400">(눌러서 펼치기)</span></h2>
+  <p class="sub" style="margin-bottom:8px">AI 편집·번역을 쓰려면 아래에서 하나를 골라 연결하세요. 앱 <b>③ AI 연결</b>에도 같은 안내가 있어요.</p>
+  <details class="ai"><summary>🟠 <b>Claude AI 연결하기</b><span class="chev"></span></summary>
+<div class="body"><ol class="steps"><li><span class="num">①</span><span>휴대폰이나 컴퓨터 브라우저에서 console.anthropic.com 에 들어가 가입·로그인해요.<br><span class="sub">(claude.ai 채팅 계정과 따로 쓰는 개발자용 페이지예요)</span></span></li><li><span class="num">②</span><span>왼쪽 메뉴 Settings → Billing 에서 카드를 등록하고 크레딧을 충전해요. (먼저 충전하고 쓴 만큼 빠지는 방식)</span></li><li><span class="num">③</span><span>메뉴 API Keys → Create Key → 이름(예: 키보드)을 넣고 만들기.</span></li><li><span class="num">④</span><span>sk-ant- 로 시작하는 키가 한 번만 보여요. 바로 복사해 두세요.</span></li><li><span class="num">⑤</span><span>이 앱의 AI 목록에서 &#x27;Claude (Anthropic)&#x27;를 고르고, API 키 칸에 붙여 넣어요.</span></li><li><span class="num">⑥</span><span>모델 칸은 비워 두면 기본값을 써요.</span></li><li><span class="num">⑦</span><span>&#x27;저장하고 이 AI 사용&#x27; → &#x27;연결 테스트&#x27;를 눌러 &#x27;Hello&#x27;가 나오면 끝!</span></li></ol>
+<div class="note">Claude Pro·Max 월 구독으로는 쓸 수 없고, 위 개발자 크레딧에서 요금이 나가요.</div><div class="links"><a href="https://console.anthropic.com/settings/keys">🔗 Claude 키 만드는 페이지 열기<small>console.anthropic.com/settings/keys</small></a></div></div></details><details class="ai"><summary>🟢 <b>ChatGPT (GPT) API 연결하기</b><span class="chev"></span></summary>
+<div class="body"><ol class="steps"><li><span class="num">①</span><span>브라우저에서 platform.openai.com 에 들어가 로그인해요. (ChatGPT 계정으로 로그인할 수 있어요)</span></li><li><span class="num">②</span><span>오른쪽 위 설정(톱니) → Billing 에서 카드를 등록하고 크레딧을 충전해요.</span></li><li><span class="num">③</span><span>메뉴 API keys → Create new secret key → 이름을 넣고 만들기.</span></li><li><span class="num">④</span><span>sk- 로 시작하는 키가 한 번만 보여요. 바로 복사해 두세요.</span></li><li><span class="num">⑤</span><span>이 앱에서 &#x27;ChatGPT (OpenAI)&#x27;를 고르고, API 키 칸에 붙여 넣어요.</span></li><li><span class="num">⑥</span><span>모델 칸은 비워 두면 기본값을 써요.</span></li><li><span class="num">⑦</span><span>&#x27;저장하고 이 AI 사용&#x27; → &#x27;연결 테스트&#x27;로 확인!</span></li></ol>
+<div class="note">ChatGPT Plus·Pro 월 구독으로는 쓸 수 없어요. API 요금은 따로 나가요.</div><div class="links"><a href="https://platform.openai.com/api-keys">🔗 OpenAI 키 만드는 페이지 열기<small>platform.openai.com/api-keys</small></a></div></div></details><details class="ai"><summary>🔵 <b>Gemini API 연결하기</b><span class="tag">무료로 시작</span><span class="chev"></span></summary>
+<div class="body"><ol class="steps"><li><span class="num">①</span><span>브라우저에서 aistudio.google.com 에 들어가 구글 계정으로 로그인해요.</span></li><li><span class="num">②</span><span>왼쪽 아래(또는 위) &#x27;Get API key&#x27; → &#x27;API 키 만들기(Create API key)&#x27;.</span></li><li><span class="num">③</span><span>AIza 로 시작하는 키를 복사해요.</span></li><li><span class="num">④</span><span>이 앱에서 &#x27;Gemini (Google)&#x27;를 고르고, API 키 칸에 붙여 넣어요.</span></li><li><span class="num">⑤</span><span>모델 칸은 비워 두면 기본값을 써요.</span></li><li><span class="num">⑥</span><span>&#x27;저장하고 이 AI 사용&#x27; → &#x27;연결 테스트&#x27;로 확인!</span></li></ol>
+<div class="note">카드 등록 없이 쓸 수 있는 무료 사용량이 있어요. 하루 한도가 있고, 조건은 구글 정책에 따라 바뀔 수 있어요.</div><div class="note">Gemini Advanced(구글 원) 월 구독과는 별개예요.</div><div class="links"><a href="https://aistudio.google.com/apikey">🔗 Gemini 키 만드는 페이지 열기<small>aistudio.google.com/apikey</small></a></div></div></details><details class="ai"><summary>⚪ <b>기타 AI (OpenRouter · DeepSeek · Grok) 연결하기</b><span class="chev"></span></summary>
+<div class="body"><p class="intro">여러 AI를 한 키로 쓰려면 OpenRouter가 편해요.</p><ol class="steps"><li><span class="num">①</span><span>아래 버튼으로 쓰려는 서비스의 키 페이지에 들어가 가입·로그인해요.</span></li><li><span class="num">②</span><span>그 서비스에서 크레딧을 충전하고 API 키를 만들어 복사해요.</span></li><li><span class="num">③</span><span>이 앱에서 &#x27;기타 AI&#x27;를 고르고 API 키 칸에 붙여 넣어요.</span></li><li><span class="num">④</span><span>&#x27;주소&#x27; 칸 아래 칩에서 같은 서비스(OpenRouter, DeepSeek, xAI…)를 눌러 주소를 채워요.</span></li><li><span class="num">⑤</span><span>&#x27;모델&#x27; 칸에 그 서비스의 모델 이름을 넣어요. (서비스의 Models 페이지에 나와 있어요)<br><span class="sub">예) OpenRouter: anthropic/claude-sonnet-… 처럼 &#x27;회사/모델&#x27; 형식</span></span></li><li><span class="num">⑥</span><span>&#x27;저장하고 이 AI 사용&#x27; → &#x27;연결 테스트&#x27;로 확인!</span></li></ol>
+<div class="note">OpenAI 방식(/chat/completions)을 지원하는 서비스면 대부분 연결돼요.</div><div class="links"><a href="https://openrouter.ai/keys">🔗 OpenRouter 키 페이지<small>openrouter.ai/keys</small></a><a href="https://platform.deepseek.com/api_keys">🔗 DeepSeek 키 페이지<small>platform.deepseek.com/api_keys</small></a><a href="https://console.x.ai">🔗 xAI (Grok) 콘솔<small>console.x.ai</small></a></div></div></details>
+</section>
+
+<footer>오타 검색 · 음성 입력 · 자판 · 크게 보기는 AI 없이 무료로 쓸 수 있어요.</footer>
+</body>
+</html>

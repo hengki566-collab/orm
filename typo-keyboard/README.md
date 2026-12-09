@@ -19,7 +19,7 @@
 
 **123** 키를 누르면 숫자 패드(1 2 3 / 4 5 6 / 7 8 9 / 가 0 .)가 천지인 자판과 같은 크기로 나오고, **가** 를 누르면 한글 자판으로 돌아옵니다.
 
-한눈에 보는 사용 설명서: [docs/user-guide.png](docs/user-guide.png)
+한눈에 보는 사용 설명서: [그림(PNG)](docs/user-guide.png) · [웹 페이지(HTML, AI별 연결 방법을 눌러서 펼치기)](docs/user-guide.html)
 
 ## 설치 (휴대폰에서)
 
