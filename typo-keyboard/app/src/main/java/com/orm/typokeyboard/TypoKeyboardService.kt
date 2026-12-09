@@ -227,8 +227,8 @@ class TypoKeyboardService : InputMethodService() {
         setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, TypedValue.COMPLEX_UNIT_SP)
     }
 
-    /** 고른 AI가 Claude면 '클로드 편집', 다른 AI면 'AI 편집' */
-    private fun editLabel() = if (settings.provider == Provider.CLAUDE) "✨ 클로드 편집" else "✨ AI 편집"
+    /** 어떤 AI를 연결해도 같은 이름 */
+    private fun editLabel() = "✨ AI 편집"
 
     private fun renderKeys() {
         if (root == null) return
@@ -722,7 +722,7 @@ class TypoKeyboardService : InputMethodService() {
         }
     }
 
-    // ───────────────────────── 클로드(AI) 편집 ─────────────────────────
+    // ───────────────────────── AI 편집 ─────────────────────────
 
     /**
      * 입력창 글을 AI가 다시 정리해서 바로 바꿔 넣는다.
