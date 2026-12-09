@@ -84,7 +84,8 @@ class TypoKeyboardService : InputMethodService() {
     private lateinit var bigBox: LinearLayout
     private lateinit var bigScroll: ScrollView
     private lateinit var bigText: TextView
-    private lateinit var bigBtn: TextView
+    private lateinit var bigBtn: FrameLayout
+    private lateinit var bigIcon: ImageView
     private var bigMode = false
     private var bigTall = false
     private lateinit var bigSizeBtn: TextView
@@ -189,8 +190,9 @@ class TypoKeyboardService : InputMethodService() {
         bar.addView(Ui.chip(this, "🌐 번역") { showLanguagePicker() }.small(), barLp(1f))
         editBtn = Ui.chip(this, editLabel(), accent = true) { aiEdit(EditStyle.TIDY, null, null) }.small()
         bar.addView(editBtn, barLp(1.4f))
-        bigBtn = Ui.chip(this, "⤢") { toggleBig() }
-        bar.addView(bigBtn, barLp(0f))
+        bigBtn = iconButton(R.drawable.ic_expand, "크게 보기") { toggleBig() }
+        bigIcon = bigBtn.getChildAt(0) as ImageView
+        bar.addView(bigBtn, LinearLayout.LayoutParams(-2, dp(38f)).apply { setMargins(dp(3f), 0, dp(3f), 0) })
         r.addView(bar, LinearLayout.LayoutParams(-1, dp(46f)))
 
         // 검사 결과·언어 선택 등은 버튼 줄 아래 한 줄에 (내용이 있을 때만 보임)
@@ -570,7 +572,8 @@ class TypoKeyboardService : InputMethodService() {
     private fun toggleBig() {
         bigMode = !bigMode
         bigBox.visibility = if (bigMode) View.VISIBLE else View.GONE
-        bigBtn.text = if (bigMode) "⤡" else "⤢"
+        bigIcon.setImageResource(if (bigMode) R.drawable.ic_collapse else R.drawable.ic_expand)
+        bigBtn.contentDescription = if (bigMode) "원래 크기로" else "크게 보기"
         refreshBig()
     }
 
@@ -774,6 +777,23 @@ class TypoKeyboardService : InputMethodService() {
     }
 
     // ───────────────────────── 음성 입력 ─────────────────────────
+
+    /** 큰 아이콘 하나짜리 둥근 버튼 (아이콘 26dp, 키보드 글자색) */
+    private fun iconButton(icon: Int, description: String, onClick: () -> Unit) = FrameLayout(this).apply {
+        background = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), Ui.rounded(this@TypoKeyboardService, Ui.KEY_PRESSED, 16f))
+            addState(intArrayOf(), Ui.rounded(this@TypoKeyboardService, Ui.KEY, 16f, Ui.STROKE))
+        }
+        minimumWidth = dp(46f)
+        setPadding(dp(10f), 0, dp(10f), 0)
+        isClickable = true
+        contentDescription = description
+        setOnClickListener { onClick() }
+        addView(ImageView(this@TypoKeyboardService).apply {
+            setImageResource(icon)
+            setColorFilter(Ui.TEXT)
+        }, FrameLayout.LayoutParams(dp(26f), dp(26f), Gravity.CENTER))
+    }
 
     /** 마이크 버튼: 선 모양 마이크 아이콘 + (녹음 중) 정지 아이콘과 깜빡이는 빨간 점 */
     private fun buildMicButton(): FrameLayout {
