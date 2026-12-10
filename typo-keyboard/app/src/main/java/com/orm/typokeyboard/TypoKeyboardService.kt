@@ -200,7 +200,9 @@ class TypoKeyboardService : InputMethodService() {
         bar.addView(micBtn, LinearLayout.LayoutParams(-2, dp(38f)).apply { setMargins(dp(3f), 0, dp(3f), 0) })
         bar.addView(Ui.chip(this, "✓ 오타 검색", accent = true) { runCheck() }.small(), barLp(1.15f))
         bar.addView(Ui.chip(this, "🌐 번역") { quickTranslate() }.small(), barLp(0.9f))
-        editBtn = Ui.chip(this, editLabel()) { aiEdit(EditStyle.TIDY, null, null) }.small()
+        editBtn = Ui.chip(this, editLabel()) {
+            if (replyRequestFor != null) runReplyRequest() else aiEdit(EditStyle.TIDY, null, null)
+        }.small()
         bar.addView(editBtn, barLp(1.25f))
         bigBtn = iconButton(R.drawable.ic_expand, "크게 보기") { toggleBig() }
         bigIcon = bigBtn.getChildAt(0) as ImageView
@@ -379,6 +381,7 @@ class TypoKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         cheonjiin.clear()
         dubeol.clear()
+        if (!restarting) replyRequestFor = null
         qwertyKo = settings.qwertyKorean
         punctIdx = -1
         val cls = (info?.inputType ?: 0) and EditorInfo.TYPE_MASK_CLASS
@@ -564,7 +567,7 @@ class TypoKeyboardService : InputMethodService() {
         strip.removeAllViews()
         stripScroll.visibility = View.GONE
     }
-    private fun closeChip() = Ui.chip(this, "✕") { clearStrip(); hidePanel() }
+    private fun closeChip() = Ui.chip(this, "✕") { replyRequestFor = null; clearStrip(); hidePanel() }
 
     private fun showPanel(title: String, text: String, buttons: List<View>) {
         panelTitle.text = title
@@ -963,6 +966,7 @@ class TypoKeyboardService : InputMethodService() {
         for (st in ReplyStance.entries) {
             views += Ui.chip(this, st.label) { draftReply(text, st) }
         }
+        views += Ui.chip(this, "✍️ 직접 요청", accent = true) { startReplyRequest(text) }
         val incoming = Languages.detect(text)
         val target = Languages.autoTarget(text, settings.recentLanguages)
         if (incoming != null && incoming.code != "ko") {
@@ -973,6 +977,72 @@ class TypoKeyboardService : InputMethodService() {
         views += closeChip()
         setStrip(views)
         stripScroll.post { stripScroll.scrollTo(0, 0) }
+    }
+
+    /** '✍️ 직접 요청' 중인 받은 메시지. 이때 입력창에 쓴 글은 '답장 요청'으로 본다. */
+    private var replyRequestFor: String? = null
+
+    /**
+     * 입력창에 원하는 답장 방향을 쓰게 한다 (예: 정중하고 고마운 느낌으로 다섯 줄 이상).
+     * 다 쓰고 '➜ 이대로 답장 쓰기'나 ✨ AI 편집을 누르면, AI가 그 요청대로 답장을 써서 입력창을 바꾼다.
+     */
+    private fun startReplyRequest(text: String) {
+        replyRequestFor = text
+        hidePanel()
+        showReplyRequestStrip()
+    }
+
+    private fun showReplyRequestStrip() {
+        val text = replyRequestFor ?: return
+        val preview = text.replace('\n', ' ').let { if (it.length > 10) it.take(10) + "…" else it }
+        setStrip(listOf(
+            label("✍️ \"$preview\"에 보낼 답장을 어떻게 쓸지 입력창에 적으세요 (말로 해도 돼요)"),
+            Ui.chip(this, "➜ 이대로 답장 쓰기", accent = true) { runReplyRequest() },
+            Ui.chip(this, "취소") { replyRequestFor = null; showReplyOptions(text) },
+        ))
+        stripScroll.post { stripScroll.scrollTo(0, 0) }
+    }
+
+    private fun runReplyRequest() {
+        val text = replyRequestFor ?: return
+        commitAll()
+        val f = readField()
+        if (f == null || f.text.isBlank()) {
+            showMsg("입력창에 원하는 답장 방향을 먼저 적어 주세요. 예) 정중하고 고마운 느낌으로 다섯 줄 이상")
+            main.postDelayed({ if (replyRequestFor != null) showReplyRequestStrip() }, 2500)
+            return
+        }
+        val request = f.text
+        val seq = ++requestSeq
+        showMsg("✍️ 요청대로 답장 쓰는 중…")
+        runAi(Languages.CUSTOM_REPLY_PROMPT, Languages.customReplyInput(text, request), seq) { reply ->
+            replyRequestFor = null
+            val cur = readField()
+            if (cur == null || cur.text != request) {
+                clearStrip()
+                showPanel("💬 답장 제안", reply, resultButtons(reply))
+                return@runAi
+            }
+            replaceField(cur, reply, reply.length)
+            val views = mutableListOf<View>(
+                label("✓ 요청대로 답장을 썼어요. 확인하고 전송하세요"),
+                Ui.chip(this, "다시 쓰기") {
+                    readField()?.let { c -> if (c.text == reply) replaceField(c, request, request.length) }
+                    replyRequestFor = text
+                    runReplyRequest()
+                },
+                Ui.chip(this, "요청 고치기") {
+                    readField()?.let { c -> if (c.text == reply) replaceField(c, request, request.length) }
+                    startReplyRequest(text)
+                },
+            )
+            Languages.detect(text)?.takeIf { it.code != "ko" }?.let { foreign ->
+                views += Ui.chip(this, "🌐 ${foreign.label.substringAfter(' ')}로 바꾸기", accent = true) { translateTo(foreign) }
+            }
+            views += Ui.chip(this, "되돌리기") { undo(reply, request) }
+            views += closeChip()
+            setStrip(views)
+        }
     }
 
     private fun draftReply(text: String, stance: ReplyStance) {
@@ -1301,6 +1371,8 @@ class TypoKeyboardService : InputMethodService() {
         releaseRecognizer()
         clearStrip()
         showStoppedLabel()
+        // 직접 요청 중이었으면 말로 요청한 뒤에도 '이대로 답장 쓰기'를 다시 보여 준다
+        if (replyRequestFor != null) main.postDelayed({ showReplyRequestStrip() }, 1600)
     }
 
     private fun failVoice(message: String) {

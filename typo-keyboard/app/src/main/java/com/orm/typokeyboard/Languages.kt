@@ -69,6 +69,18 @@ object Languages {
             "Do not invent specific facts, times or promises that are not implied by the message. " +
             "Reply with the message text only: no quotes, labels or explanations."
 
+    /** 사용자가 직접 적은 요청대로 답장을 쓴다 */
+    const val CUSTOM_REPLY_PROMPT =
+        "You help the user reply to a chat message (KakaoTalk) they received. The received message is inside the <message> tags. " +
+            "The user's own instructions for the reply are inside the <request> tags: they may describe the tone, content, length " +
+            "or key points, or be a rough draft to polish. Follow them closely (for example the number of lines and the feeling asked for). " +
+            "Write the reply in Korean unless the request asks for another language. " +
+            "Do not invent specific facts, times or promises that neither the message nor the request implies. " +
+            "Reply with the message text only, ready to send: no quotes, labels or explanations."
+
+    fun customReplyInput(message: String, request: String) =
+        "<message>\n$message\n</message>\n<request>\n$request\n</request>"
+
     /** 한글 비율로 대충 한국어 글인지 본다 (글자만 센다) */
     fun looksKorean(text: String): Boolean {
         val letters = text.filter { it.isLetter() }
