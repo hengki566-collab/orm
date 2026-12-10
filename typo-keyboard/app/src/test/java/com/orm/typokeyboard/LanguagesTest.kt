@@ -27,4 +27,16 @@ class LanguagesTest {
         assertEquals("ja", Languages.autoTarget("안녕하세요 반가워요", listOf("ko", "ja", "en")).code)
         assertEquals("en", Languages.autoTarget("안녕", emptyList()).code)
     }
+
+    @Test fun detectReceivedLanguage() {
+        assertEquals("vi", Languages.detect("Xin chào, bạn có khỏe không?")?.code)
+        assertEquals("ja", Languages.detect("こんにちは、元気ですか")?.code)
+        assertEquals("zh", Languages.detect("你好，你今天怎么样")?.code)
+        assertEquals("th", Languages.detect("สวัสดีครับ")?.code)
+        assertEquals("ru", Languages.detect("Привет, как дела?")?.code)
+        assertEquals("es", Languages.detect("¿Dónde estás, señor?")?.code)
+        assertEquals("en", Languages.detect("See you tomorrow")?.code)
+        assertEquals("ko", Languages.detect("내일 봐요")?.code)
+        assertEquals(null, Languages.detect("123 !!"))
+    }
 }

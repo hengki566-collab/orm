@@ -58,6 +58,17 @@ object Languages {
             "Use line breaks or a short list only if the message covers several separate items. " +
             "Reply with the edited text only."
 
+    /**
+     * 받은 메시지에 보낼 답장을 쓴다. 바로 전송할 수 있는 한국어 답장 하나만 돌려준다.
+     */
+    fun replyPrompt(tone: ReplyTone, stance: ReplyStance) =
+        "You help the user reply to a chat message (KakaoTalk) they received. The received message is inside the <text> tags. " +
+            "Write ONE reply in Korean that the user can send as-is. " +
+            stance.instruction + " " + tone.instruction + " " +
+            "Keep it short and natural like a real chat message (usually one or two sentences). " +
+            "Do not invent specific facts, times or promises that are not implied by the message. " +
+            "Reply with the message text only: no quotes, labels or explanations."
+
     /** 한글 비율로 대충 한국어 글인지 본다 (글자만 센다) */
     fun looksKorean(text: String): Boolean {
         val letters = text.filter { it.isLetter() }
@@ -66,10 +77,53 @@ object Languages {
         return hangul * 2 >= letters.length
     }
 
+    /**
+     * 받은 메시지가 어느 나라 말인지 글자 모양으로 짐작한다 (인터넷 없이).
+     * 알파벳만 쓰고 특별한 글자가 없으면 영어로 본다. 모르면 null.
+     */
+    fun detect(text: String): Language? {
+        val t = text.lowercase()
+        fun has(range: CharRange) = t.any { it in range }
+        fun hasAny(chars: String) = t.any { it in chars }
+        val code = when {
+            looksKorean(text) && t.any { it.isLetter() } -> "ko"
+            has('\u3040'..'\u30FF') -> "ja"                       // 히라가나·가타카나
+            has('\u4E00'..'\u9FFF') -> "zh"                       // 한자
+            has('\u0E00'..'\u0E7F') -> "th"
+            has('\u0600'..'\u06FF') -> "ar"
+            has('\u0900'..'\u097F') -> "hi"
+            hasAny("өү") -> "mn"
+            has('\u0400'..'\u04FF') -> "ru"
+            hasAny("ơưđăạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ") -> "vi"
+            hasAny("ğşı") -> "tr"
+            hasAny("ãõ") -> "pt"
+            hasAny("ñ¿¡") -> "es"
+            hasAny("ßäöü") -> "de"
+            hasAny("çœèêëîïôûù") -> "fr"
+            t.any { it in 'a'..'z' } -> "en"
+            else -> null
+        }
+        return byCode(code)
+    }
+
     /** 받은 메시지 번역 대상: 외국어면 한국어로, 한국어면 최근에 쓴 외국어로 */
     fun autoTarget(text: String, recent: List<String>): Language =
         if (!looksKorean(text)) ALL.first { it.code == "ko" }
         else ordered(recent).firstOrNull { it.code != "ko" } ?: ALL.first { it.code == "en" }
 
     fun wrap(text: String) = "<text>\n$text\n</text>"
+}
+
+/** 답장 말투 */
+enum class ReplyTone(val label: String, val instruction: String) {
+    FRIENDLY("😊 친근하게", "Tone: warm and friendly; match the formality of the received message (casual if it is casual, friendly 존댓말 otherwise)."),
+    POLITE("🙇 정중하게", "Tone: polite and courteous, using respectful 존댓말."),
+}
+
+/** 답장 방향 */
+enum class ReplyStance(val label: String, val instruction: String) {
+    YES("👍 좋다고", "Answer positively: agree, accept or say yes to what the message asks or proposes."),
+    NO("🙅 거절", "Answer negatively but kindly: decline or say no, with a brief soft reason-free apology if fitting."),
+    MAYBE("🤔 애매하게", "Answer without committing: say you will check or get back to them."),
+    AUTO("💬 알아서", "Write the most natural, appropriate reply to the message."),
 }

@@ -35,8 +35,13 @@ class Settings(context: Context) {
 
     /** 받은 메시지를 복사하면 버튼 없이 바로 번역 */
     var autoClipTranslate: Boolean
-        get() = p.getBoolean("auto_clip_translate", true)
+        get() = p.getBoolean("auto_clip_translate", false)
         set(v) = p.edit().putBoolean("auto_clip_translate", v).apply()
+
+    /** 🌐 번역에서 마지막으로 쓴(또는 받은 메시지에서 알아낸) 외국어. 다음엔 고르지 않고 바로 이 말로 번역 */
+    var lastTarget: String?
+        get() = p.getString("last_target", null)
+        set(v) = p.edit().putString("last_target", v).apply()
 
     var customBaseUrl: String
         get() = p.getString("custom_base", "") ?: ""

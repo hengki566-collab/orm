@@ -199,7 +199,7 @@ class TypoKeyboardService : InputMethodService() {
         micBtn = buildMicButton()
         bar.addView(micBtn, LinearLayout.LayoutParams(-2, dp(38f)).apply { setMargins(dp(3f), 0, dp(3f), 0) })
         bar.addView(Ui.chip(this, "✓ 오타 검색", accent = true) { runCheck() }.small(), barLp(1.15f))
-        bar.addView(Ui.chip(this, "🌐 번역") { showLanguagePicker() }.small(), barLp(0.9f))
+        bar.addView(Ui.chip(this, "🌐 번역") { quickTranslate() }.small(), barLp(0.9f))
         editBtn = Ui.chip(this, editLabel()) { aiEdit(EditStyle.TIDY, null, null) }.small()
         bar.addView(editBtn, barLp(1.25f))
         bigBtn = iconButton(R.drawable.ic_expand, "크게 보기") { toggleBig() }
@@ -840,6 +840,15 @@ class TypoKeyboardService : InputMethodService() {
 
     // ───────────────────────── 번역 ─────────────────────────
 
+    /** 🌐 번역: 지난번 언어(또는 받은 메시지의 언어)가 있으면 고르지 않고 바로 번역 */
+    private fun quickTranslate() {
+        val last = Languages.byCode(settings.lastTarget)
+        if (last == null || !settings.aiReady()) return showLanguagePicker()
+        if (isBlockedField()) return
+        hidePanel()
+        translateTo(last)
+    }
+
     private fun showLanguagePicker() {
         if (isBlockedField()) return
         commitAll()
@@ -859,6 +868,7 @@ class TypoKeyboardService : InputMethodService() {
 
     private fun translateTo(lang: Language) {
         settings.rememberLanguage(lang.code)
+        if (lang.code != "ko") settings.lastTarget = lang.code
         commitAll()
         val f = readField()
         if (f == null || f.text.isBlank()) {
@@ -915,25 +925,99 @@ class TypoKeyboardService : InputMethodService() {
         val field = readField()?.text?.toString().orEmpty()
         if (field.isNotBlank() && field.contains(text)) return
         lastClipOffered = text
-        val target = Languages.autoTarget(text, settings.recentLanguages)
+        rememberIncomingLanguage(text)
         if (settings.autoClipTranslate) {
-            // 복사하자마자 바로 번역 (버튼 누를 필요 없음)
-            translateText(text, target)
+            // 설정에서 켠 경우: 복사하자마자 바로 번역
+            translateText(text, Languages.autoTarget(text, settings.recentLanguages))
             return
         }
-        val preview = text.replace('\n', ' ').let { if (it.length > 14) it.take(14) + "…" else it }
-        setStrip(listOf(
-            label("📋 \"$preview\""),
-            Ui.chip(this, "🌐 ${target.label.substringAfter(' ')}로 번역", accent = true) { translateText(text, target) },
-            Ui.chip(this, "다른 언어") { pickLanguageForClip(text) },
-            closeChip(),
-        ))
+        showReplyOptions(text)
+    }
+
+    /** 외국어 메시지를 받았으면 그 나라 말을 기억해 둔다 → 답장을 쓰고 🌐 번역을 누르면 바로 그 말로 */
+    private fun rememberIncomingLanguage(text: String) {
+        Languages.detect(text)?.takeIf { it.code != "ko" }?.let {
+            settings.lastTarget = it.code
+            settings.rememberLanguage(it.code)
+        }
+    }
+
+    // ───────────────────────── 받은 메시지에 AI 답장 ─────────────────────────
+
+    private var replyTone = ReplyTone.FRIENDLY
+
+    /**
+     * 메시지를 복사하면 뜨는 줄:
+     * [😊 친근하게 | 🙇 정중하게] 말투를 고르고, [👍 좋다고 / 🙅 거절 / 🤔 애매하게 / 💬 알아서] 를 누르면
+     * AI가 답장을 써서 입력창에 넣는다. 확인하고 전송만 누르면 된다.
+     */
+    private fun showReplyOptions(text: String) {
+        val preview = text.replace('\n', ' ').let { if (it.length > 12) it.take(12) + "…" else it }
+        val views = mutableListOf<View>(label("📋 \"$preview\" 답장:"))
+        for (t in ReplyTone.entries) {
+            views += Ui.chip(this, if (t == replyTone) "✓ ${t.label}" else t.label, accent = t == replyTone) {
+                replyTone = t
+                showReplyOptions(text)
+            }
+        }
+        for (st in ReplyStance.entries) {
+            views += Ui.chip(this, st.label) { draftReply(text, st) }
+        }
+        val incoming = Languages.detect(text)
+        val target = Languages.autoTarget(text, settings.recentLanguages)
+        if (incoming != null && incoming.code != "ko") {
+            views += Ui.chip(this, "🌐 뜻 보기") { translateText(text, target) }
+        } else {
+            views += Ui.chip(this, "🌐 번역") { pickLanguageForClip(text) }
+        }
+        views += closeChip()
+        setStrip(views)
+        stripScroll.post { stripScroll.scrollTo(0, 0) }
+    }
+
+    private fun draftReply(text: String, stance: ReplyStance) {
+        val seq = ++requestSeq
+        hidePanel()
+        showMsg("💬 ${replyTone.label.substringAfter(' ')} · ${stance.label.substringAfter(' ')} 답장 쓰는 중…")
+        runAi(Languages.replyPrompt(replyTone, stance), Languages.wrap(text), seq) { reply ->
+            val f = readField()
+            if (f == null) {
+                clearStrip()
+                showPanel("💬 답장 제안", reply, resultButtons(reply))
+                return@runAi
+            }
+            // 입력창이 비어 있으면 그대로, 쓰던 글이 있으면 그 뒤에 넣는다
+            val newText = if (f.text.isBlank()) reply else f.text.trimEnd() + " " + reply
+            replaceField(f, newText, newText.length)
+            val views = mutableListOf<View>(
+                label("✓ 답장을 넣었어요. 확인하고 전송하세요"),
+                Ui.chip(this, "다시 쓰기") {
+                    readField()?.let { cur -> if (cur.text == newText) replaceField(cur, f.text, f.text.length) }
+                    draftReply(text, stance)
+                },
+            )
+            val foreign = Languages.detect(text)?.takeIf { it.code != "ko" }
+            if (foreign != null) {
+                views += Ui.chip(this, "🌐 ${foreign.label.substringAfter(' ')}로 바꾸기", accent = true) { translateTo(foreign) }
+            }
+            views += Ui.chip(this, "말투·방향 바꾸기") {
+                readField()?.let { cur -> if (cur.text == newText) replaceField(cur, f.text, f.text.length) }
+                showReplyOptions(text)
+            }
+            views += Ui.chip(this, "되돌리기") { undo(newText, f.text) }
+            views += closeChip()
+            setStrip(views)
+        }
     }
 
     private fun pickLanguageForClip(text: String) {
         val views = mutableListOf<View>(label("어느 나라 말로?"))
         for (l in Languages.ordered(settings.recentLanguages)) {
-            views += Ui.chip(this, l.label) { settings.rememberLanguage(l.code); translateText(text, l) }
+            views += Ui.chip(this, l.label) {
+                settings.rememberLanguage(l.code)
+                if (l.code != "ko") settings.lastTarget = l.code
+                translateText(text, l)
+            }
         }
         views += closeChip()
         setStrip(views)
@@ -941,13 +1025,15 @@ class TypoKeyboardService : InputMethodService() {
 
     /** 복사한 글을 번역해서 위 창에 보여 준다 (원문도 함께) */
     private fun translateText(text: String, lang: Language) {
+        rememberIncomingLanguage(text)
         val seq = ++requestSeq
         showMsg("${lang.label}(으)로 번역 중…")
         runAi(Languages.translatePrompt(lang), Languages.wrap(text), seq) { result ->
             clearStrip()
             val original = text.replace('\n', ' ').let { if (it.length > 40) it.take(40) + "…" else it }
             showPanel("📋 $original\n→ ${lang.label}", result,
-                listOf(Ui.chip(this, "다른 언어") { pickLanguageForClip(text) }) + resultButtons(result))
+                listOf(Ui.chip(this, "💬 답장 쓰기", accent = true) { hidePanel(); showReplyOptions(text) },
+                    Ui.chip(this, "다른 언어") { pickLanguageForClip(text) }) + resultButtons(result))
         }
     }
 
