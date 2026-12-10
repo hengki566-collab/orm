@@ -142,6 +142,7 @@ enum class ReplyTone(val label: String, val instruction: String) {
             "Clean, neat wording with no particular verbal habits or catchphrases. " +
             "Never use abbreviations or chat shorthand, laughter marks (ㅋㅋ, ㅎㅎ, ^^), or vague promises you cannot confirm. " +
             "When declining or unable to do something, suggest an alternative way or another date. " +
+            "Humor only very lightly, at the level of a warm closing such as \"오늘도 고생 많으셨어요\". " +
             "Emoji: at most one, only occasionally (most replies have none). " +
             "Address the other person the way the received message implies (title, name or none), as fits the situation."),
     FRIEND("🍻 친구 모드",
