@@ -45,4 +45,14 @@ class LanguagesTest {
         assertEquals(5, Languages.replyMinChars("안녕"))
         assertEquals(8, Languages.replyMinChars("감사합니다 오늘 반가워요"))
     }
+
+    @Test fun toneEditUsesReplyModes() {
+        for (t in ReplyTone.entries) {
+            val p = Languages.toneEditPrompt(t)
+            assertTrue(p.contains(t.instruction))
+            assertTrue(p.contains("<text>"))
+        }
+        val input = Languages.customEditInput("내일 갈께", "공손하게")
+        assertTrue(input.contains("<draft>\n내일 갈께\n</draft>") && input.contains("<request>\n공손하게\n</request>"))
+    }
 }

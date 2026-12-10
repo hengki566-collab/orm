@@ -89,6 +89,29 @@ object Languages {
     fun customReplyInput(message: String, request: String) =
         "<message>\n$message\n</message>\n<request>\n$request\n</request>"
 
+    /** 내가 쓴 글을 답장 모드(회사·친구·연인)의 말투로 고친다 */
+    fun toneEditPrompt(tone: ReplyTone) =
+        "You edit a chat message (KakaoTalk) that the user wrote and is about to send. Their draft is inside the <text> tags. " +
+            "Rewrite it in the style below, fixing typos, spacing and grammar. " +
+            "Keep the user's meaning, intent and every fact, name, number, date and time; do not add new information or promises. " +
+            "Keep the same language as the draft. " +
+            tone.instruction + " " +
+            "Where the style notes mention a received message, use the draft and its likely recipient instead. " +
+            "Keep about the same length as the draft (a little longer is fine if the style needs it). " +
+            "Reply with the edited message text only: no quotes, labels or explanations."
+
+    /** 사용자가 직접 적은 요청대로 내가 쓴 글을 고친다 */
+    const val CUSTOM_EDIT_PROMPT =
+        "You edit a chat message (KakaoTalk) that the user wrote and is about to send. Their draft is inside the <draft> tags. " +
+            "The user's own instructions for how to change it are inside the <request> tags: they may describe the tone, length, " +
+            "key points or recipient. Follow them closely, and fix typos, spacing and grammar. " +
+            "Keep the draft's meaning and every fact unless the request asks to change them; do not invent facts or promises. " +
+            "Keep the draft's language unless the request asks for another language. " +
+            "Reply with the edited message text only, ready to send: no quotes, labels or explanations."
+
+    fun customEditInput(draft: String, request: String) =
+        "<draft>\n$draft\n</draft>\n<request>\n$request\n</request>"
+
     /** 한글 비율로 대충 한국어 글인지 본다 (글자만 센다) */
     fun looksKorean(text: String): Boolean {
         val letters = text.filter { it.isLetter() }

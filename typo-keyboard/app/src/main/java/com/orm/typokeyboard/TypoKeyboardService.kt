@@ -201,7 +201,11 @@ class TypoKeyboardService : InputMethodService() {
         bar.addView(Ui.chip(this, "✓ 오타 검색", accent = true) { runCheck() }.small(), barLp(1.15f))
         bar.addView(Ui.chip(this, "🌐 번역") { quickTranslate() }.small(), barLp(0.9f))
         editBtn = Ui.chip(this, editLabel()) {
-            if (replyRequestFor != null) runReplyRequest() else aiEdit(EditStyle.TIDY, null, null)
+            when {
+                replyRequestFor != null -> runReplyRequest()
+                editRequestFor != null -> runEditRequest()
+                else -> showEditOptions()
+            }
         }.small()
         bar.addView(editBtn, barLp(1.25f))
         bigBtn = iconButton(R.drawable.ic_expand, "크게 보기") { toggleBig() }
@@ -381,7 +385,7 @@ class TypoKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         cheonjiin.clear()
         dubeol.clear()
-        if (!restarting) replyRequestFor = null
+        if (!restarting) { replyRequestFor = null; editRequestFor = null }
         qwertyKo = settings.qwertyKorean
         punctIdx = -1
         val cls = (info?.inputType ?: 0) and EditorInfo.TYPE_MASK_CLASS
@@ -567,7 +571,11 @@ class TypoKeyboardService : InputMethodService() {
         strip.removeAllViews()
         stripScroll.visibility = View.GONE
     }
-    private fun closeChip() = Ui.chip(this, "✕") { replyRequestFor = null; clearStrip(); hidePanel() }
+    private fun closeChip() = Ui.chip(this, "✕") {
+        replyRequestFor = null
+        cancelEditRequest(reshow = false)
+        clearStrip(); hidePanel()
+    }
 
     private fun showPanel(title: String, text: String, buttons: List<View>) {
         panelTitle.text = title
@@ -821,7 +829,7 @@ class TypoKeyboardService : InputMethodService() {
             val cur = readField()
             if (cur != null && cur.text == before) {
                 replaceField(cur, result, result.length)
-                showEditDone(source, result, style)
+                showEditDone(source, result, "✓ ${style.label} 고쳤어요") { aiEdit(style, source, null) }
             } else {
                 clearStrip()
                 showPanel("✨ ${style.label} 고친 글", result, resultButtons(result))
@@ -829,16 +837,140 @@ class TypoKeyboardService : InputMethodService() {
         }
     }
 
-    private fun showEditDone(original: String, edited: String, style: EditStyle) {
-        val views = mutableListOf<View>(
-            label("✓ ${style.label} 고쳤어요"),
+    /** 고친 뒤 줄: 되돌리기 · 다시 쓰기 · 모드 바꾸기 */
+    private fun showEditDone(original: String, edited: String, title: String, again: () -> Unit) {
+        setStrip(listOf(
+            label(title),
             Ui.chip(this, "되돌리기") { undo(edited, original) },
-        )
-        for (s in EditStyle.entries) {
-            if (s != style) views += Ui.chip(this, s.label) { aiEdit(s, original, edited) }
+            Ui.chip(this, "다시 쓰기") {
+                val f = readField()
+                if (f != null && f.text == edited) { replaceField(f, original, original.length); again() }
+                else showMsg("글이 바뀌었어요. ✨ AI 편집을 다시 눌러 주세요")
+            },
+            Ui.chip(this, "모드 바꾸기") {
+                val f = readField()
+                if (f != null && f.text == edited) { replaceField(f, original, original.length); showEditOptions() }
+                else showMsg("글이 바뀌었어요. ✨ AI 편집을 다시 눌러 주세요")
+            },
+            closeChip(),
+        ))
+    }
+
+    /** ✨ AI 편집: 내가 쓴 글을 어떤 모드로 고칠지 고른다 (답장 모드와 같은 목록) */
+    private fun showEditOptions() {
+        if (isBlockedField()) return
+        commitAll()
+        hidePanel()
+        if (!settings.aiReady()) {
+            setStrip(listOf(label("편집하려면 AI를 연결해 주세요"),
+                Ui.chip(this, "AI 연결하기", accent = true) { openSettings() }, closeChip()))
+            return
         }
+        val f = readField() ?: return
+        if (f.text.isBlank()) {
+            showMsg("고칠 글이 없어요. 입력창에 먼저 써 주세요")
+            return
+        }
+        val views = mutableListOf<View>(
+            label("✨ 내 글 고치기:"),
+            Ui.chip(this, "✍️ 직접 요청", accent = true) { startEditRequest() },
+            Ui.chip(this, "🧹 깔끔하게") { aiEdit(EditStyle.TIDY, null, null) },
+        )
+        for (t in ReplyTone.entries) views += Ui.chip(this, t.label) { toneEdit(t) }
         views += closeChip()
         setStrip(views)
+        stripScroll.post { stripScroll.scrollTo(0, 0) }
+    }
+
+    /** 입력창 글을 회사·친구·연인 모드 말투로 고친다 */
+    private fun toneEdit(tone: ReplyTone) {
+        val f = readField() ?: return
+        val source = f.text
+        if (source.isBlank()) return showMsg("고칠 글이 없어요. 입력창에 먼저 써 주세요")
+        val seq = ++requestSeq
+        val name = tone.label.substringAfter(' ')
+        showMsg("✨ $name 말투로 고치는 중…")
+        runAi(Languages.toneEditPrompt(tone), Languages.wrap(source), seq) { result ->
+            val cur = readField()
+            if (cur != null && cur.text == source) {
+                replaceField(cur, result, result.length)
+                showEditDone(source, result, "✓ $name 말투로 고쳤어요") { toneEdit(tone) }
+            } else {
+                clearStrip()
+                showPanel("✨ $name 고친 글", result, resultButtons(result))
+            }
+        }
+    }
+
+    /** '✍️ 직접 요청' 중인 내 글(초안). 이때 입력창에 쓴 글은 '고치는 방법 요청'으로 본다. */
+    private var editRequestFor: String? = null
+
+    /** 초안을 잠시 맡아 두고 입력창을 비워, 어떻게 고칠지 쓰거나 말하게 한다 */
+    private fun startEditRequest() {
+        val f = readField() ?: return
+        if (f.text.isBlank()) return
+        editRequestFor = f.text
+        replaceField(f, "", 0)
+        showEditRequestStrip()
+    }
+
+    private fun showEditRequestStrip() {
+        if (editRequestFor == null) return
+        setStrip(listOf(
+            label("✍️ 쓰신 글은 맡아 뒀어요. 어떻게 고칠지 입력창에 적으세요 (말로 해도 돼요)"),
+            Ui.chip(this, "➜ 이대로 고치기", accent = true) { runEditRequest() },
+            Ui.chip(this, "취소") { cancelEditRequest(reshow = true) },
+        ))
+        stripScroll.post { stripScroll.scrollTo(0, 0) }
+    }
+
+    /** 직접 요청을 그만두고 맡아 둔 초안을 입력창에 되돌린다 */
+    private fun cancelEditRequest(reshow: Boolean) {
+        val draft = editRequestFor ?: return
+        editRequestFor = null
+        commitAll()
+        readField()?.let { replaceField(it, draft, draft.length) }
+        if (reshow) showEditOptions()
+    }
+
+    private fun runEditRequest() {
+        val draft = editRequestFor ?: return
+        commitAll()
+        val f = readField()
+        if (f == null || f.text.isBlank()) {
+            showMsg("입력창에 어떻게 고칠지 먼저 적어 주세요. 예) 더 공손하게, 세 줄로")
+            main.postDelayed({ if (editRequestFor != null) showEditRequestStrip() }, 2500)
+            return
+        }
+        val request = f.text
+        val seq = ++requestSeq
+        showMsg("✍️ 요청대로 고치는 중…")
+        runAi(Languages.CUSTOM_EDIT_PROMPT, Languages.customEditInput(draft, request), seq) { result ->
+            val cur = readField()
+            if (cur == null || cur.text != request) {
+                editRequestFor = null
+                clearStrip()
+                showPanel("✨ 고친 글", result, resultButtons(result))
+                return@runAi
+            }
+            editRequestFor = null
+            replaceField(cur, result, result.length)
+            setStrip(listOf(
+                label("✓ 요청대로 고쳤어요. 확인하고 전송하세요"),
+                Ui.chip(this, "되돌리기") { undo(result, draft) },
+                Ui.chip(this, "다시 쓰기") {
+                    readField()?.let { c -> if (c.text == result) replaceField(c, request, request.length) }
+                    editRequestFor = draft
+                    runEditRequest()
+                },
+                Ui.chip(this, "요청 고치기") {
+                    readField()?.let { c -> if (c.text == result) replaceField(c, request, request.length) }
+                    editRequestFor = draft
+                    showEditRequestStrip()
+                },
+                closeChip(),
+            ))
+        }
     }
 
     // ───────────────────────── 번역 ─────────────────────────
@@ -1379,6 +1511,7 @@ class TypoKeyboardService : InputMethodService() {
         showStoppedLabel()
         // 직접 요청 중이었으면 말로 요청한 뒤에도 '이대로 답장 쓰기'를 다시 보여 준다
         if (replyRequestFor != null) main.postDelayed({ showReplyRequestStrip() }, 1600)
+        if (editRequestFor != null) main.postDelayed({ showEditRequestStrip() }, 1600)
     }
 
     private fun failVoice(message: String) {
