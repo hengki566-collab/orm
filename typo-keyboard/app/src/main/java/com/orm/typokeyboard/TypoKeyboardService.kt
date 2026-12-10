@@ -956,7 +956,10 @@ class TypoKeyboardService : InputMethodService() {
      */
     private fun showReplyOptions(text: String) {
         val preview = text.replace('\n', ' ').let { if (it.length > 12) it.take(12) + "…" else it }
-        val views = mutableListOf<View>(label("📋 \"$preview\" 답장:"))
+        val views = mutableListOf<View>(
+            label("📋 \"$preview\" 답장:"),
+            Ui.chip(this, "✍️ 직접 요청", accent = true) { startReplyRequest(text) },
+        )
         for (t in ReplyTone.entries) {
             views += Ui.chip(this, if (t == replyTone) "✓ ${t.label}" else t.label, accent = t == replyTone) {
                 replyTone = t
@@ -966,7 +969,6 @@ class TypoKeyboardService : InputMethodService() {
         for (st in ReplyStance.entries) {
             views += Ui.chip(this, st.label) { draftReply(text, st) }
         }
-        views += Ui.chip(this, "✍️ 직접 요청", accent = true) { startReplyRequest(text) }
         val incoming = Languages.detect(text)
         val target = Languages.autoTarget(text, settings.recentLanguages)
         if (incoming != null && incoming.code != "ko") {
