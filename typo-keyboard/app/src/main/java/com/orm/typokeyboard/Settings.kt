@@ -33,6 +33,11 @@ class Settings(context: Context) {
         get() = p.getBoolean("ko_qwerty", false)
         set(v) = p.edit().putBoolean("ko_qwerty", v).apply()
 
+    /** 받은 메시지를 복사하면 버튼 없이 바로 번역 */
+    var autoClipTranslate: Boolean
+        get() = p.getBoolean("auto_clip_translate", true)
+        set(v) = p.edit().putBoolean("auto_clip_translate", v).apply()
+
     var customBaseUrl: String
         get() = p.getString("custom_base", "") ?: ""
         set(v) = p.edit().putString("custom_base", v.trim()).apply()

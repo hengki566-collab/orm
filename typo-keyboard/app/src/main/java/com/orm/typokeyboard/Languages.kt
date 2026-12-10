@@ -58,5 +58,18 @@ object Languages {
             "Use line breaks or a short list only if the message covers several separate items. " +
             "Reply with the edited text only."
 
+    /** 한글 비율로 대충 한국어 글인지 본다 (글자만 센다) */
+    fun looksKorean(text: String): Boolean {
+        val letters = text.filter { it.isLetter() }
+        if (letters.isEmpty()) return true
+        val hangul = letters.count { it in '\uAC00'..'\uD7A3' || it in '\u3131'..'\u318E' }
+        return hangul * 2 >= letters.length
+    }
+
+    /** 받은 메시지 번역 대상: 외국어면 한국어로, 한국어면 최근에 쓴 외국어로 */
+    fun autoTarget(text: String, recent: List<String>): Language =
+        if (!looksKorean(text)) ALL.first { it.code == "ko" }
+        else ordered(recent).firstOrNull { it.code != "ko" } ?: ALL.first { it.code == "en" }
+
     fun wrap(text: String) = "<text>\n$text\n</text>"
 }

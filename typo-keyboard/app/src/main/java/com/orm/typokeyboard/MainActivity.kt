@@ -129,6 +129,13 @@ class MainActivity : Activity() {
             refreshAiStatus()
             Toast.makeText(this, "${selected.label} 저장했어요", Toast.LENGTH_SHORT).show()
         })
+        col.addView(android.widget.CheckBox(this).apply {
+            text = "받은 메시지를 복사하면 바로 번역해서 보여 주기"
+            setTextColor(Ui.TEXT)
+            isChecked = settings.autoClipTranslate
+            setOnCheckedChangeListener { _, on -> settings.autoClipTranslate = on }
+        })
+        col.addView(text("끄면 복사했을 때 '🌐 번역' 버튼만 뜨고, 눌러야 번역해요. (번역할 때마다 AI 요금이 조금씩 나가요)", 12.5f, color = Ui.SUB))
         col.addView(button("연결 테스트 (\"안녕\" → English)") { testAi() })
         aiStatus = text("", 14f)
         col.addView(aiStatus)
@@ -305,8 +312,9 @@ class MainActivity : Activity() {
 • ⤢(화살표 버튼) 크게 보기: 카톡 입력창이 한두 줄만 보여 불편할 때 누르면, 쓰는 글 전체가 키보드 위에 크게 보여요.
   글자를 누르면 커서가 그 자리로 가고, '더 크게'로 창을 더 키울 수 있어요. 다시 누르면 원래대로.
 • 🌐 번역: 나라를 고르면 입력창의 글이 그 나라 말로 바로 바뀌어요. '되돌리기'로 원래대로.
-• 받은 메시지 번역: 카톡 메시지를 길게 눌러 '공유' → '번역'을 고르세요.
-  또는 '복사'한 뒤, 입력창이 빈 상태에서 🌐 번역을 누르면 복사한 글을 번역해 보여 줘요.
+• 받은 메시지 번역 (한 번에): 카톡 메시지를 길게 눌러 '복사'만 하세요.
+  키보드 위에 번역이 바로 떠요. 외국어는 한국어로, 한국어 메시지는 최근에 쓴 외국어로 번역해요.
+  다른 나라 말이 필요하면 '다른 언어'. 또는 메시지를 길게 눌러 '공유' → '번역'으로도 돼요.
 • 🎤: 말하면 글자로 입력돼요. 다 말한 뒤 ✨ 편집을 누르면 깔끔하게 정리돼요.
 • 🎤 말끝에 "끝"이라고 하면 녹음이 끝나고 글이 바로 입력돼요. ("끝"은 입력되지 않아요. "끝났어"처럼 붙은 말은 그대로 써져요)
   말하면서 "물결"→~  "엔터"→줄바꿈  "웃음 표시"→😊  "따봉"→👍  "하트"→❤️  "우는 얼굴"→😢

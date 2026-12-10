@@ -111,10 +111,17 @@ class TypoKeyboardService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        // 받은 메시지를 복사하면 키보드에 '번역' 버튼을 바로 띄운다
+        getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipListener)
+    }
+
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
+        main.postDelayed({ offerClipTranslate() }, 150)
     }
 
     override fun onDestroy() {
         stopVoice()
+        getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipListener)
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -382,6 +389,8 @@ class TypoKeyboardService : InputMethodService() {
             hidePanel()
             editBtn.text = editLabel()
             refreshBig()
+            // 키보드가 닫혀 있을 때 복사했어도, 열리면 번역 버튼을 띄운다
+            main.postDelayed({ offerClipTranslate() }, 200)
         }
     }
 
@@ -875,6 +884,73 @@ class TypoKeyboardService : InputMethodService() {
         }
     }
 
+    /** 마지막으로 번역 버튼을 띄운(또는 이 키보드가 복사한) 글. 같은 글로 또 띄우지 않는다. */
+    private var lastClipOffered: String? = null
+
+    private fun clipText(): Pair<String, Long>? {
+        val clip = getSystemService(ClipboardManager::class.java)?.primaryClip ?: return null
+        if (clip.itemCount == 0) return null
+        val text = clip.getItemAt(0).coerceToText(this)?.toString()?.trim().orEmpty()
+        if (text.isEmpty()) return null
+        return text to (clip.description?.timestamp ?: 0L)
+    }
+
+    /**
+     * 받은 메시지 번역을 쉽게: 메시지를 길게 눌러 '복사'만 하면 키보드 위에
+     * '🌐 한국어로 번역' 버튼이 뜨고, 누르면 바로 번역을 보여 준다.
+     */
+    private fun offerClipTranslate() {
+        if (root == null || !isInputViewShown || listening) return
+        if (!settings.aiReady()) return
+        val (text, stamp) = clipText() ?: return
+        if (text == lastClipOffered || text.length > 3000) return
+        // 3분 넘게 지난 복사는 받은 메시지 번역용이 아닐 가능성이 크다
+        if (stamp > 0) {
+            // 기기에 따라 기준 시계가 달라서 둘 중 말이 되는 쪽으로 본다
+            val ages = listOf(android.os.SystemClock.elapsedRealtime() - stamp, System.currentTimeMillis() - stamp)
+            val age = ages.filter { it >= 0 }.minOrNull() ?: 0L
+            if (age > 3 * 60_000L) return
+        }
+        // 지금 입력창에 쓰고 있는 글을 복사한 경우는 건너뛴다
+        val field = readField()?.text?.toString().orEmpty()
+        if (field.isNotBlank() && field.contains(text)) return
+        lastClipOffered = text
+        val target = Languages.autoTarget(text, settings.recentLanguages)
+        if (settings.autoClipTranslate) {
+            // 복사하자마자 바로 번역 (버튼 누를 필요 없음)
+            translateText(text, target)
+            return
+        }
+        val preview = text.replace('\n', ' ').let { if (it.length > 14) it.take(14) + "…" else it }
+        setStrip(listOf(
+            label("📋 \"$preview\""),
+            Ui.chip(this, "🌐 ${target.label.substringAfter(' ')}로 번역", accent = true) { translateText(text, target) },
+            Ui.chip(this, "다른 언어") { pickLanguageForClip(text) },
+            closeChip(),
+        ))
+    }
+
+    private fun pickLanguageForClip(text: String) {
+        val views = mutableListOf<View>(label("어느 나라 말로?"))
+        for (l in Languages.ordered(settings.recentLanguages)) {
+            views += Ui.chip(this, l.label) { settings.rememberLanguage(l.code); translateText(text, l) }
+        }
+        views += closeChip()
+        setStrip(views)
+    }
+
+    /** 복사한 글을 번역해서 위 창에 보여 준다 (원문도 함께) */
+    private fun translateText(text: String, lang: Language) {
+        val seq = ++requestSeq
+        showMsg("${lang.label}(으)로 번역 중…")
+        runAi(Languages.translatePrompt(lang), Languages.wrap(text), seq) { result ->
+            clearStrip()
+            val original = text.replace('\n', ' ').let { if (it.length > 40) it.take(40) + "…" else it }
+            showPanel("📋 $original\n→ ${lang.label}", result,
+                listOf(Ui.chip(this, "다른 언어") { pickLanguageForClip(text) }) + resultButtons(result))
+        }
+    }
+
     /** 입력창이 비어 있으면 복사해 둔 글(받은 메시지 등)을 번역해서 보여 준다. */
     private fun translateClipboard(lang: Language) {
         val cm = getSystemService(ClipboardManager::class.java)
@@ -894,6 +970,7 @@ class TypoKeyboardService : InputMethodService() {
     private fun resultButtons(result: String) = listOf(
         Ui.chip(this, "입력창에 넣기", accent = true) { ic()?.commitText(result, 1); hidePanel() },
         Ui.chip(this, "복사") {
+            lastClipOffered = result
             getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("번역", result))
             panelTitle.text = "복사했어요"
         },
