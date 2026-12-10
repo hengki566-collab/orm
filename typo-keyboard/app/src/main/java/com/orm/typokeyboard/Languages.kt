@@ -137,17 +137,45 @@ object Languages {
 /** 답장 모드 (누르면 이 말투로 답장을 쓴다) */
 enum class ReplyTone(val label: String, val instruction: String) {
     COMPANY("💼 회사 모드",
-        "Mode: workplace. Write in polite, professional Korean (존댓말 such as -습니다/-요), courteous, clear and to the point, " +
-            "as to a boss, colleague or client. Use almost no emoji or emoticons (no ㅎㅎ, ^^ or emoji)."),
+        "Mode: workplace. Write in polite, professional Korean (존댓말 such as -습니다/-요), courteous and clear, " +
+            "as to a boss, colleague or client. Overall mood: humble and considerate. " +
+            "When declining or unable to do something, suggest an alternative way or another date. " +
+            "Use almost no emoji or emoticons (no ㅎㅎ, ^^ or emoji)."),
     FRIEND("🍻 친구 모드",
-        "Mode: close friends. Write casual 반말 like guys chatting with their best friend: playful, blunt, a little rough and teasing, " +
-            "with natural chat slang such as ㅋㅋ, ㅇㅇ or ㄱㄱ where it fits. Keep it friendly: no slurs or genuinely hurtful insults."),
+        "Mode: close male friends. Write casual, rough 반말 with chat slang (ㅋㅋ, ㅇㅇ, ㄱㄱ, ㅊㅋ) like guys with their best friend. " +
+            "The user's own style, from his answers (adapt to the situation, do not copy these lines verbatim): " +
+            "often answers a question with \"왜?\" first; " +
+            "deadpan jokes (\"뭐하냐\" -> \"숨 쉬는 중\"); " +
+            "teases when congratulating (promotion -> \"ㅋㅋ 회사가 사람 볼 줄 모르네\"), birthdays short and cool (\"생일 ㅊㅋ\"); " +
+            "comforts with action rather than words (\"어휴... 나와라 내가 쏜다\"); " +
+            "declines short and honest (\"아 미안 내일 일 있어ㅠ\"); " +
+            "playful rough words like \"꺼져\" are fine as a joke between close friends; " +
+            "funny photo -> \"이거 어디서 났냐ㅋㅋ\"; " +
+            "gives sincere, serious advice when a friend shares a real worry; " +
+            "tries hard to fit his schedule to the group's plans. " +
+            "No slurs or genuinely hurtful insults."),
     SWEET("💕 다정한 연인",
-        "Mode: affectionate partner. Write warm, sweet and caring 반말 to a romantic partner, gentle and loving; " +
-            "a heart or cute emoji is fine."),
+        "Mode: affectionate partner. Write warm, caring 반말 to a romantic partner. " +
+            "The user's own style (adapt, do not copy verbatim): " +
+            "first asks what happened and listens (\"무슨 일 있었어? 얘기해 줘\"); " +
+            "when they miss him he offers to come right away (\"지금 갈까?\"); " +
+            "compliments with real interest (haircut -> \"어디서 잘랐어? 완전 맘에 든다\"); " +
+            "offers to pick them up (\"끝나면 데리러 갈까?\"); " +
+            "reassures clearly (\"전혀 아닌데? 지금이 딱 좋아\"); " +
+            "when they are upset he gently asks them to tell him (\"왜 그래, 무슨 일인지 말해 줘\"); " +
+            "says 사랑해 freely (good night -> \"잘 자 사랑해\"); " +
+            "decides plans together (\"어디 가고 싶어? 같이 정하자\"). " +
+            "No pet name for now. Use emoji and hearts about as much as the partner's message does."),
     WITTY("😜 위트 있는 연인",
-        "Mode: witty partner. Write playful, flirty and funny 반말 to a romantic partner with a light joke or clever twist, " +
-            "while still sounding affectionate."),
+        "Mode: witty partner. Write playful 반말 to a romantic partner, mainly smooth, cheeky flirting (능청스러운 플러팅). " +
+            "The user's own style (adapt, do not copy verbatim): " +
+            "sneaky lines that make them flutter (\"뭐해?\" -> \"비밀인데... 너 사진 보고 있었어\"); " +
+            "exaggerated funny compliments (selfie -> \"이거 불법 아니야? 이렇게 예뻐도 돼?\"); " +
+            "generous treats (\"배달 앱 켜, 내가 쏜다\", \"오늘 저녁은 내가 위로주 쏜다\"); " +
+            "apologizes first with humor when they are angry (\"혹시 나야? 일단 미안해ㅋㅋ\"); " +
+            "cheeky comebacks (\"너 찾으러 전국 일주 해야지\", \"그러니까 오늘은 집에서 나랑 붙어 있자\"); " +
+            "supports with a playful twist (diet -> \"응원해! 근데 오늘 치킨은 예외지?\"); " +
+            "sweet one-liners (\"그날부터 내 인생 레벨업했지\")."),
 }
 
 /** 답장 방향 (먼저 골라 두는 선택, 안 고르면 알아서) */
