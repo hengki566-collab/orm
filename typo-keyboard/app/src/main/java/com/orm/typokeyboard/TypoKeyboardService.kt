@@ -310,7 +310,7 @@ class TypoKeyboardService : InputMethodService() {
         row(v(CheonjiinComposer.I), v(CheonjiinComposer.DOT), v(CheonjiinComposer.EU), backspaceKey())
         row(c(0), c(1), c(2), langKey())
         row(c(3), c(4), c(5), KeyDef(".,?!", fn = true, textSize = 17f) { onPunct() })
-        row(symKey(), c(6), spaceKey(0.5f), numKey(), enterKey())
+        row(symKey().copy(weight = 0.5f, textSize = 13f), numKey(), c(6), spaceKey(), enterKey())
     }
 
     /** 두벌식(쿼티) 한글 자판 */
