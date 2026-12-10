@@ -39,4 +39,10 @@ class LanguagesTest {
         assertEquals("ko", Languages.detect("내일 봐요")?.code)
         assertEquals(null, Languages.detect("123 !!"))
     }
+
+    @Test fun replyLengthIsTwoThirds() {
+        assertEquals(20, Languages.replyMinChars("가".repeat(30)))
+        assertEquals(5, Languages.replyMinChars("안녕"))
+        assertEquals(8, Languages.replyMinChars("감사합니다 오늘 반가워요"))
+    }
 }

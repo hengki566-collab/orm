@@ -947,12 +947,12 @@ class TypoKeyboardService : InputMethodService() {
 
     // ───────────────────────── 받은 메시지에 AI 답장 ─────────────────────────
 
-    private var replyTone = ReplyTone.FRIENDLY
+    private var replyStance = ReplyStance.AUTO
 
     /**
      * 메시지를 복사하면 뜨는 줄:
-     * [😊 친근하게 | 🙇 정중하게] 말투를 고르고, [👍 좋다고 / 🙅 거절 / 🤔 애매하게 / 💬 알아서] 를 누르면
-     * AI가 답장을 써서 입력창에 넣는다. 확인하고 전송만 누르면 된다.
+     * [✍️ 직접 요청] [👍 긍정] [🙅 부정] [💼 회사] [🍻 친구] [💕 다정한 연인] [😜 위트 있는 연인]
+     * 긍정/부정은 먼저 골라 두는 선택(안 고르면 알아서), 모드를 누르면 그 말투로 답장을 써서 입력창에 넣는다.
      */
     private fun showReplyOptions(text: String) {
         val preview = text.replace('\n', ' ').let { if (it.length > 12) it.take(12) + "…" else it }
@@ -960,14 +960,15 @@ class TypoKeyboardService : InputMethodService() {
             label("📋 \"$preview\" 답장:"),
             Ui.chip(this, "✍️ 직접 요청", accent = true) { startReplyRequest(text) },
         )
-        for (t in ReplyTone.entries) {
-            views += Ui.chip(this, if (t == replyTone) "✓ ${t.label}" else t.label, accent = t == replyTone) {
-                replyTone = t
+        for (st in listOf(ReplyStance.YES, ReplyStance.NO)) {
+            val on = replyStance == st
+            views += Ui.chip(this, if (on) "✓ ${st.label}" else st.label, accent = on) {
+                replyStance = if (on) ReplyStance.AUTO else st
                 showReplyOptions(text)
             }
         }
-        for (st in ReplyStance.entries) {
-            views += Ui.chip(this, st.label) { draftReply(text, st) }
+        for (t in ReplyTone.entries) {
+            views += Ui.chip(this, t.label) { draftReply(text, t) }
         }
         val incoming = Languages.detect(text)
         val target = Languages.autoTarget(text, settings.recentLanguages)
@@ -1047,11 +1048,13 @@ class TypoKeyboardService : InputMethodService() {
         }
     }
 
-    private fun draftReply(text: String, stance: ReplyStance) {
+    private fun draftReply(text: String, tone: ReplyTone) {
+        val stance = replyStance
         val seq = ++requestSeq
         hidePanel()
-        showMsg("💬 ${replyTone.label.substringAfter(' ')} · ${stance.label.substringAfter(' ')} 답장 쓰는 중…")
-        runAi(Languages.replyPrompt(replyTone, stance), Languages.wrap(text), seq) { reply ->
+        val how = if (stance == ReplyStance.AUTO) "" else " · ${stance.label.substringAfter(' ')}"
+        showMsg("💬 ${tone.label.substringAfter(' ')}$how 답장 쓰는 중…")
+        runAi(Languages.replyPrompt(tone, stance, text), Languages.wrap(text), seq) { reply ->
             val f = readField()
             if (f == null) {
                 clearStrip()
@@ -1065,14 +1068,15 @@ class TypoKeyboardService : InputMethodService() {
                 label("✓ 답장을 넣었어요. 확인하고 전송하세요"),
                 Ui.chip(this, "다시 쓰기") {
                     readField()?.let { cur -> if (cur.text == newText) replaceField(cur, f.text, f.text.length) }
-                    draftReply(text, stance)
+                    replyStance = stance
+                    draftReply(text, tone)
                 },
             )
             val foreign = Languages.detect(text)?.takeIf { it.code != "ko" }
             if (foreign != null) {
                 views += Ui.chip(this, "🌐 ${foreign.label.substringAfter(' ')}로 바꾸기", accent = true) { translateTo(foreign) }
             }
-            views += Ui.chip(this, "말투·방향 바꾸기") {
+            views += Ui.chip(this, "모드 바꾸기") {
                 readField()?.let { cur -> if (cur.text == newText) replaceField(cur, f.text, f.text.length) }
                 showReplyOptions(text)
             }

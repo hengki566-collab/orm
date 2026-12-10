@@ -61,13 +61,21 @@ object Languages {
     /**
      * 받은 메시지에 보낼 답장을 쓴다. 바로 전송할 수 있는 한국어 답장 하나만 돌려준다.
      */
-    fun replyPrompt(tone: ReplyTone, stance: ReplyStance) =
+    fun replyPrompt(tone: ReplyTone, stance: ReplyStance, received: String) =
         "You help the user reply to a chat message (KakaoTalk) they received. The received message is inside the <text> tags. " +
             "Write ONE reply in Korean that the user can send as-is. " +
             stance.instruction + " " + tone.instruction + " " +
-            "Keep it short and natural like a real chat message (usually one or two sentences). " +
+            "Length: the reply must be at least ${replyMinChars(received)} characters long " +
+            "(about two thirds of the received message or more), and not much longer than the received message. " +
+            "Keep it natural like a real chat message. " +
             "Do not invent specific facts, times or promises that are not implied by the message. " +
             "Reply with the message text only: no quotes, labels or explanations."
+
+    /** 답장 최소 글자 수: 받은 메시지 글자 수(공백 빼고)의 3분의 2, 최소 5자 */
+    fun replyMinChars(received: String): Int {
+        val n = received.count { !it.isWhitespace() }
+        return maxOf(5, (n * 2 + 2) / 3)
+    }
 
     /** 사용자가 직접 적은 요청대로 답장을 쓴다 */
     const val CUSTOM_REPLY_PROMPT =
@@ -126,16 +134,25 @@ object Languages {
     fun wrap(text: String) = "<text>\n$text\n</text>"
 }
 
-/** 답장 말투 */
+/** 답장 모드 (누르면 이 말투로 답장을 쓴다) */
 enum class ReplyTone(val label: String, val instruction: String) {
-    FRIENDLY("😊 친근하게", "Tone: warm and friendly; match the formality of the received message (casual if it is casual, friendly 존댓말 otherwise)."),
-    POLITE("🙇 정중하게", "Tone: polite and courteous, using respectful 존댓말."),
+    COMPANY("💼 회사 모드",
+        "Mode: workplace. Write in polite, professional Korean (존댓말 such as -습니다/-요), courteous, clear and to the point, " +
+            "as to a boss, colleague or client. Use almost no emoji or emoticons (no ㅎㅎ, ^^ or emoji)."),
+    FRIEND("🍻 친구 모드",
+        "Mode: close friends. Write casual 반말 like guys chatting with their best friend: playful, blunt, a little rough and teasing, " +
+            "with natural chat slang such as ㅋㅋ, ㅇㅇ or ㄱㄱ where it fits. Keep it friendly: no slurs or genuinely hurtful insults."),
+    SWEET("💕 다정한 연인",
+        "Mode: affectionate partner. Write warm, sweet and caring 반말 to a romantic partner, gentle and loving; " +
+            "a heart or cute emoji is fine."),
+    WITTY("😜 위트 있는 연인",
+        "Mode: witty partner. Write playful, flirty and funny 반말 to a romantic partner with a light joke or clever twist, " +
+            "while still sounding affectionate."),
 }
 
-/** 답장 방향 */
+/** 답장 방향 (먼저 골라 두는 선택, 안 고르면 알아서) */
 enum class ReplyStance(val label: String, val instruction: String) {
-    YES("👍 좋다고", "Answer positively: agree, accept or say yes to what the message asks or proposes."),
-    NO("🙅 거절", "Answer negatively but kindly: decline or say no, with a brief soft reason-free apology if fitting."),
-    MAYBE("🤔 애매하게", "Answer without committing: say you will check or get back to them."),
+    YES("👍 긍정", "Answer positively: agree, accept or say yes to what the message asks or proposes."),
+    NO("🙅 부정", "Answer negatively but kindly: decline or say no, softening it in the way that fits the mode."),
     AUTO("💬 알아서", "Write the most natural, appropriate reply to the message."),
 }
