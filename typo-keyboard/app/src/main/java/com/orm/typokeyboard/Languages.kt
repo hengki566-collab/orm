@@ -137,7 +137,7 @@ object Languages {
 /** 답장 모드 (누르면 이 말투로 답장을 쓴다) */
 enum class ReplyTone(val label: String, val instruction: String) {
     COMPANY("💼 회사 모드",
-        "Mode: workplace. Write in soft, gentle and polite 존댓말, professional, courteous and clear, " +
+        "Mode: workplace. Write in soft, gentle and polite 존댓말, naturally mixing -습니다 and -요 endings, professional, courteous and clear, " +
             "as to a boss, colleague or client. Overall mood: humble and considerate. " +
             "Clean, neat wording with no particular verbal habits or catchphrases. " +
             "Never use abbreviations or chat shorthand, laughter marks (ㅋㅋ, ㅎㅎ, ^^), or vague promises you cannot confirm. " +
